@@ -36,7 +36,6 @@ def personal_awards2latex(f,years,inputfile,max_rows=-1,ExcludeColumn=None):
 	
 	#table = source_data.pivot_table(columns=['Year'], values=['Year'], index=['Type', 'Title'], aggfunc={'Year': 'count'},observed=False)
 	
-	f.write("\\begin{rubric}{Personal Awards}\n")
 	total = 0
 	for name in names:
 		table = source_data[source_data.Type == name].pivot_table(columns=['Year'], values=['Year'], index=['Type', 'Title'], aggfunc={'Year': 'count'},observed=False)
@@ -69,7 +68,6 @@ def personal_awards2latex(f,years,inputfile,max_rows=-1,ExcludeColumn=None):
 				date_string = years2range(years_list)
 				f.write("\\entry*[" +date_string +"]" +str2latex(df.iloc[count,1])+ "\n")
 				count += 1
-	f.write("\\end{rubric}\n")
 	return(total)
 	
 if __name__ == "__main__":

@@ -42,13 +42,11 @@ def student_awards2latex(f,years,inputfile,max_rows=-1,ExcludeColumn=None):
 	if (nrows > 0):
 		#print(df.columns)
 
-		f.write("\\begin{rubric}{Student Awards}\n")
 		count = 0
 		while count < nrows:
 			f.write("\\entry*[" +str2latex(df.loc[count,"Year"]) +"] {\\em " +str2latex(df.loc[count,"Title"]) + "} " +abbreviate_name_list(df.loc[count,"Student"]) +"\n")
 			count += 1
 	
-		f.write("\\end{rubric}\n")
 	
 	return(nrows)
 

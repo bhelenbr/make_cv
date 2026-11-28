@@ -65,13 +65,13 @@ def write_service_entries(f,source_data,name,max_rows=-1):
 		count += 1
 	return(nrows)
 
-def service2latex(f,years,inputfile,name,max_rows=-1,ExcludeColumn=None):
-	"""Write all service activities as one rubric titled [name] with a subrubric for each Type."""
+def service2latex(f,years,inputfile,max_rows=-1,ExcludeColumn=None):
+	"""Write the body of a rubric with all service activities: a \\subrubric for each Type followed
+	by its entries.  The \\begin{rubric}{title} wrapper is supplied by \\makerubricbody in cv.tex."""
 	source_data = read_service_data(inputfile,years,ExcludeColumn)
 	if source_data is None or source_data.shape[0] == 0:
 		return(0)
 
-	f.write("\\begin{rubric}{" +name +"}\n")
 	totalrows = 0
 	for type_name in source_data.Type.unique():
 		entries = io.StringIO()
@@ -80,7 +80,6 @@ def service2latex(f,years,inputfile,name,max_rows=-1,ExcludeColumn=None):
 			f.write("\\subrubric{" +type_name +"}\n")
 			f.write(entries.getvalue())
 		totalrows += nrows
-	f.write("\\end{rubric}\n")
 	return(totalrows)
 
 def type2filename(type_name):
@@ -88,8 +87,8 @@ def type2filename(type_name):
 	return(re.sub(r'[^A-Za-z0-9]', '', type_name))
 
 def service2latex_separate(table_dir,stem,years,inputfile,max_rows=-1,ExcludeColumn=None):
-	"""Write each Type to its own rubric file <table_dir>/<stem>_<Type>.tex, with the Type as the
-	rubric title.  Type names are reduced to letters and digits for the file name.
+	"""Write the entries of each Type to its own rubric-body file <table_dir>/<stem>_<Type>.tex
+	(no \\begin{rubric}, no \\subrubric).  Type names are reduced to letters and digits for the file name.
 	Returns the total number of rows written."""
 	source_data = read_service_data(inputfile,years,ExcludeColumn)
 	if source_data is None or source_data.shape[0] == 0:
@@ -101,9 +100,7 @@ def service2latex_separate(table_dir,stem,years,inputfile,max_rows=-1,ExcludeCol
 			continue
 		filename = os.path.join(table_dir,stem +"_" +type2filename(type_name) +".tex")
 		with open(filename,'w') as f:
-			f.write("\\begin{rubric}{" +type_name +"}\n")
 			nrows = write_service_entries(f,source_data,type_name,max_rows=max_rows)
-			f.write("\\end{rubric}\n")
 		if nrows == 0:
 			os.remove(filename)
 		totalrows += nrows
@@ -118,7 +115,7 @@ if __name__ == "__main__":
 	args = parser.parse_args()
 	
 	f = open(args.outputfile, args.append) # file to write
-	nrows = service2latex(f,args.years,args.inputfile,'Service')
+	nrows = service2latex(f,args.years,args.inputfile)
 	f.close()
 	
 	if (nrows == 0):

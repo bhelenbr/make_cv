@@ -135,7 +135,7 @@ def make_cv_tables(config,table_dir):
 			service2latex_separate(table_dir,'Service',years,filename,max_rows=max_rows,ExcludeColumn=config['ExcludeColumn'])
 		else:
 			fservice = open(table_dir +os.sep +'Service.tex', 'w') # file to write
-			nrows = service2latex(fservice,years,filename,'Service',max_rows=max_rows,ExcludeColumn=config['ExcludeColumn'])	
+			nrows = service2latex(fservice,years,filename,max_rows=max_rows,ExcludeColumn=config['ExcludeColumn'])	
 			fservice.close()
 			if not(nrows):
 				os.remove(table_dir+os.sep +'Service.tex')
@@ -146,7 +146,7 @@ def make_cv_tables(config,table_dir):
 		print('Updating professional development table')
 		fprof_development = open(table_dir +os.sep +'ProfDevelopment.tex', 'w') # file to write
 		filename = os.path.join(faculty_source,config['ProfDevelopmentFile'])
-		nrows = service2latex(fprof_development,years,filename,'Professional Development',max_rows=max_rows,ExcludeColumn=config['ExcludeColumn'])	
+		nrows = service2latex(fprof_development,years,filename,max_rows=max_rows,ExcludeColumn=config['ExcludeColumn'])	
 		fprof_development.close()
 		if not(nrows):
 			os.remove(table_dir+os.sep +'ProfDevelopment.tex')
