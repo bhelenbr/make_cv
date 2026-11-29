@@ -83,7 +83,7 @@ def grants2latex_far(f,years,inputfile,max_rows=-1,ExcludeColumn=None):
 			# changed with \renewcommand / \renewenvironment:
 			#   \grantssummary{allocated}{total}
 			#   \begin{grantstable} \grantsheader
-			#   \grantentry{sponsor}{title}{allocated}{total}{begin mm/yyyy}{end mm/yyyy}{role}\\
+			#   \grantentry{sponsor}{title}{allocated}{total}{begin mm/yyyy}{end mm/yyyy}{role}{investigators}\\
 			#   \end{grantstable}
 			# Dollar amounts are already formatted by dollars2latex (e.g. \$56k).
 			f.write("\\grantssummary{" +dollars2latex(allocated) +"}{" +dollars2latex(total) +"}\n")
@@ -93,7 +93,10 @@ def grants2latex_far(f,years,inputfile,max_rows=-1,ExcludeColumn=None):
 			while count < nrows:
 				f.write(newline)
 				role = grants.loc[count,"Role"] if "Role" in grants.columns else ""
-				f.write("\\grantentry{" +str2latex(grants.loc[count,"Sponsor"]) +"}{" +str2latex(grants.loc[count,"Title"]) +"}{" +dollars2latex(grants.loc[count,"Allocated Amt"]) +"}{" +dollars2latex(grants.loc[count,"Total Cost"]) +"}{" +grants.loc[count,"Begin Date"].strftime("%m/%Y") +"}{" +grants.loc[count,"End Date"].strftime("%m/%Y") +"}{" +str2latex(role) +"}")
+				investigators = grants.loc[count,"Principal Investigators"] if "Principal Investigators" in grants.columns else ""
+				role = "" if pd.isna(role) else str(role)
+				investigators = "" if pd.isna(investigators) else " ".join(str(investigators).split())
+				f.write("\\grantentry{" +str2latex(grants.loc[count,"Sponsor"]) +"}{" +str2latex(grants.loc[count,"Title"]) +"}{" +dollars2latex(grants.loc[count,"Allocated Amt"]) +"}{" +dollars2latex(grants.loc[count,"Total Cost"]) +"}{" +grants.loc[count,"Begin Date"].strftime("%m/%Y") +"}{" +grants.loc[count,"End Date"].strftime("%m/%Y") +"}{" +str2latex(role) +"}{" +str2latex(investigators) +"}")
 				newline="\\\\\n"
 				count += 1
 			f.write("\n\\end{grantstable}\n")
