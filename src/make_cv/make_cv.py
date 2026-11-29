@@ -146,7 +146,7 @@ def make_cv_tables(config,table_dir):
 		print('Updating professional development table')
 		fprof_development = open(table_dir +os.sep +'ProfDevelopment.tex', 'w') # file to write
 		filename = os.path.join(faculty_source,config['ProfDevelopmentFile'])
-		nrows = service2latex(fprof_development,years,filename,max_rows=max_rows,ExcludeColumn=config['ExcludeColumn'])	
+		nrows = service2latex(fprof_development,years,filename,max_rows=max_rows,ExcludeColumn=config['ExcludeColumn'],macro='profdevelopmententry')	
 		fprof_development.close()
 		if not(nrows):
 			os.remove(table_dir+os.sep +'ProfDevelopment.tex')

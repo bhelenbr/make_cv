@@ -64,25 +64,39 @@ def grants2latex_far(f,years,inputfile,max_rows=-1,ExcludeColumn=None):
 		nrows = max_rows
 
 	if (nrows > 0):
-		f.write("Personal Allocation: " +dollars2latex(allocated) +"  Total: " +dollars2latex(total)+"\n")
-	
 		if global_prefs.usePandoc:
+			# pandoc does not read .sty files, so write the finished table
+			f.write("Personal Allocation: " +dollars2latex(allocated) +"  Total: " +dollars2latex(total)+"\n")
 			f.write("\\begin{" + global_prefs.table_env() + "}{\\linewidth}{lXll}\n& Sponsor: Title & Alloc/Total & Dates  \\\\\n")
-		else:
-			f.write("\\begin{" + global_prefs.table_env() + "}{\\linewidth}{>{\\rownum}rXllll}\n& Sponsor: Title & Alloc/Total & Dates  \\tablehead\n")
-			f.write("\\tablecontinue{Grants}\n")
-		
-		count = 0
-		newline=""
-		while count < nrows:
-			f.write(newline)
-			if global_prefs.usePandoc:
+			count = 0
+			newline=""
+			while count < nrows:
+				f.write(newline)
 				f.write(str(count+1) +".")
-			f.write(" & " +str2latex(grants.loc[count,"Sponsor"].upper())+": " +str2latex(grants.loc[count,"Title"]) + " & " + dollars2latex(grants.loc[count,"Allocated Amt"]) + "/" + dollars2latex(grants.loc[count,"Total Cost"]))
-			f.write(" & " +grants.loc[count,"Begin Date"].strftime("%m/%Y") +"-" +grants.loc[count,"End Date"].strftime("%m/%Y"))
-			newline="\\\\\n"
-			count += 1
-		f.write("\n\\end{" + global_prefs.table_env() + "}\n")
+				f.write(" & " +str2latex(grants.loc[count,"Sponsor"].upper())+": " +str2latex(grants.loc[count,"Title"]) + " & " + dollars2latex(grants.loc[count,"Allocated Amt"]) + "/" + dollars2latex(grants.loc[count,"Total Cost"]))
+				f.write(" & " +grants.loc[count,"Begin Date"].strftime("%m/%Y") +"-" +grants.loc[count,"End Date"].strftime("%m/%Y"))
+				newline="\\\\\n"
+				count += 1
+			f.write("\n\\end{" + global_prefs.table_env() + "}\n")
+		else:
+			# Semantic macros; their layout is set in LaTeXStyles/EntryFormats.sty and can be
+			# changed with \renewcommand / \renewenvironment:
+			#   \grantssummary{allocated}{total}
+			#   \begin{grantstable} \grantsheader
+			#   \grantentry{sponsor}{title}{allocated}{total}{begin mm/yyyy}{end mm/yyyy}{role}\\
+			#   \end{grantstable}
+			# Dollar amounts are already formatted by dollars2latex (e.g. \$56k).
+			f.write("\\grantssummary{" +dollars2latex(allocated) +"}{" +dollars2latex(total) +"}\n")
+			f.write("\\begin{grantstable}\n\\grantsheader\n")
+			count = 0
+			newline=""
+			while count < nrows:
+				f.write(newline)
+				role = grants.loc[count,"Role"] if "Role" in grants.columns else ""
+				f.write("\\grantentry{" +str2latex(grants.loc[count,"Sponsor"]) +"}{" +str2latex(grants.loc[count,"Title"]) +"}{" +dollars2latex(grants.loc[count,"Allocated Amt"]) +"}{" +dollars2latex(grants.loc[count,"Total Cost"]) +"}{" +grants.loc[count,"Begin Date"].strftime("%m/%Y") +"}{" +grants.loc[count,"End Date"].strftime("%m/%Y") +"}{" +str2latex(role) +"}")
+				newline="\\\\\n"
+				count += 1
+			f.write("\n\\end{grantstable}\n")
 	
 	return(nrows)
 	

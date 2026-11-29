@@ -13,6 +13,7 @@ from datetime import date
 
 from .stringprotect import str2latex
 from .stringprotect import years2range
+from . import global_prefs
 
 names = ["Department","School","University","Professional","Community"]
 
@@ -66,7 +67,11 @@ def personal_awards2latex(f,years,inputfile,max_rows=-1,ExcludeColumn=None):
 				# make date string from the actual years with entries
 				years_list = [df.columns[year][1] for year in range(2,ncols) if df.iloc[count,year] > 0]
 				date_string = years2range(years_list)
-				f.write("\\entry*[" +date_string +"]" +str2latex(df.iloc[count,1])+ "\n")
+				# \awardentry{years}{title}{type}: layout set in LaTeXStyles/EntryFormats.sty (pandoc gets the plain \entry*)
+				if global_prefs.usePandoc:
+					f.write("\\entry*[" +date_string +"]" +str2latex(df.iloc[count,1])+ "\n")
+				else:
+					f.write("\\awardentry{" +date_string +"}{" +str2latex(df.iloc[count,1]) +"}{" +name +"}\n")
 				count += 1
 	return(total)
 	
