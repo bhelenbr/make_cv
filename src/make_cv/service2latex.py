@@ -34,14 +34,21 @@ def read_service_data(inputfile,years,ExcludeColumn=None):
 
 	source_data = source_data.copy()
 	source_data['Type'] = source_data['Type'].str.strip()
+	# Position is part of the grouping in write_service_entries; files without it (e.g.
+	# professional development) get an empty one, and blanks are kept (pivot_table drops NaN keys)
+	if 'Position' not in source_data.columns:
+		source_data['Position'] = ""
+	source_data['Position'] = source_data['Position'].fillna("").astype(str).str.strip()
 	return(source_data)
 
 def write_service_entries(f,source_data,name,max_rows=-1,macro='serviceentry'):
 	"""Write one line per activity of one Type, most recent first.  Returns the number of rows written.
-	For LaTeX each line is \\<macro>{years}{description}{type}; the layout of that macro is set in
+	Rows with the same Description but a different Position are separate entries.
+	For LaTeX each line is \\<macro>{years}{description}{type}{position}; position is the Position
+	column (empty if the file has none).  The layout of that macro is set in
 	LaTeXStyles/EntryFormats.sty and can be changed with \\renewcommand.  Pandoc does not read .sty
 	files, so for pandoc the plain \\entry* line is written instead."""
-	table = source_data[source_data.Type == name].pivot_table(columns=['Calendar Year'], values=['Term'], index=['Type', 'Description'], aggfunc={'Term': 'count'},observed=False)
+	table = source_data[source_data.Type == name].pivot_table(columns=['Calendar Year'], values=['Term'], index=['Type', 'Description','Position'], aggfunc={'Term': 'count'},observed=False)
 	df = table.reset_index()
 	df = df.fillna(0)
 	nrows = df.shape[0]
@@ -51,7 +58,7 @@ def write_service_entries(f,source_data,name,max_rows=-1,macro='serviceentry'):
 	ncols = df.shape[1]
 	maxyear = [0] * nrows
 	for count in range(0,nrows):
-		for year in range(2,ncols):
+		for year in range(3,ncols):
 			if (df.iloc[count,year] > 0):
 				maxyear[count] = year
 	df["maxyear"] = maxyear
@@ -63,12 +70,12 @@ def write_service_entries(f,source_data,name,max_rows=-1,macro='serviceentry'):
 	count = 0
 	while count < nrows:
 		# make date string from the actual years with entries
-		years_list = [df.columns[year][1] for year in range(2,ncols) if df.iloc[count,year] > 0]
+		years_list = [df.columns[year][1] for year in range(3,ncols) if df.iloc[count,year] > 0]
 		date_string = years2range(years_list)
 		if global_prefs.usePandoc:
 			f.write("\\entry*[" +date_string +"] " +str2latex(df.iloc[count,1]) +"\n")
 		else:
-			f.write("\\" +macro +"{" +date_string +"}{" +str2latex(df.iloc[count,1]) +"}{" +str2latex(name) +"}\n")
+			f.write("\\" +macro +"{" +date_string +"}{" +str2latex(df.iloc[count,1]) +"}{" +str2latex(name) +"}{" +str2latex(df.iloc[count,2]) +"}\n")
 		count += 1
 	return(nrows)
 
