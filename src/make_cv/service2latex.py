@@ -180,16 +180,23 @@ def write_service_entries(f,source_data,name,max_rows=-1,macro='serviceentry'):
 	return(nrows)
 
 def order_types(types,type_order="",default_order=None):
-	"""Order the Type values found in the data (types, in spreadsheet order).  type_order is the
-	<Section>TypeOrder entry of make_cv.cfg (ServiceTypeOrder, ProfDevelopmentTypeOrder, ...): "Alpha" sorts the Types alphabetically; a comma-separated list
-	(e.g. Professional, University, Department) puts those Types first, in that order, followed by
-	any others in spreadsheet order; blank uses default_order the same way, or else spreadsheet order."""
+	"""Order the Type values found in the data.  type_order is the <Section>TypeOrder entry of
+	make_cv.cfg (ServiceTypeOrder, ProfDevelopmentTypeOrder, ...): a comma-separated list (e.g.
+	Professional, University, Department) gives the order; blank uses default_order if there is one.
+	"Alpha", a blank entry with no default_order, or a list that is missing any Type found in the
+	data sorts all the Types alphabetically."""
 	types = [t for t in dict.fromkeys(types) if isinstance(t,str) and t.strip() != ""]
+	alpha = sorted(types,key=str.lower)
 	type_order = "" if type_order is None else str(type_order).strip()
 	if type_order.lower() == 'alpha':
-		return(sorted(types,key=str.lower))
+		return(alpha)
 	listed = [t.strip() for t in type_order.split(',') if t.strip() != ""] if type_order else (default_order or [])
-	return([t for t in listed if t in types] +[t for t in types if t not in listed])
+	missing = [t for t in types if t not in listed]
+	if missing:
+		if listed and not global_prefs.quiet:
+			print("Type order ignored, listing the Types alphabetically: not in the list: " +", ".join(missing))
+		return(alpha)
+	return([t for t in listed if t in types])
 
 def service2latex(f,years,inputfile,max_rows=-1,ExcludeColumn=None,macro='serviceentry',type_order=""):
 	"""Write the body of a rubric with all service activities: a \\subrubric for each Type followed
