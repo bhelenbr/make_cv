@@ -103,12 +103,17 @@ def type2filename(type_name):
 def service2latex_separate(table_dir,stem,years,inputfile,max_rows=-1,ExcludeColumn=None,macro='serviceentry'):
 	"""Write the entries of each Type to its own rubric-body file <table_dir>/<stem>_<Type>.tex
 	(no \\begin{rubric}, no \\subrubric).  Type names are reduced to letters and digits for the file name.
+	Also writes <table_dir>/<stem>-types.tex, which defines \\servicetypelist as the list of the files
+	written, e.g. {Professional}=Service_Professional,{Committee Work}=Service_CommitteeWork, so a cv.tex
+	can find every Type (CAPTE.sty uses it for \\capteotherservice).
 	Returns the total number of rows written."""
 	source_data = read_service_data(inputfile,years,ExcludeColumn)
+	written = []
+	totalrows = 0
 	if source_data is None or source_data.shape[0] == 0:
+		write_type_list(table_dir,stem,written)
 		return(0)
 
-	totalrows = 0
 	for type_name in source_data.Type.unique():
 		if not isinstance(type_name,str) or type2filename(type_name) == "":
 			continue
@@ -117,8 +122,18 @@ def service2latex_separate(table_dir,stem,years,inputfile,max_rows=-1,ExcludeCol
 			nrows = write_service_entries(f,source_data,type_name,max_rows=max_rows,macro=macro)
 		if nrows == 0:
 			os.remove(filename)
+		else:
+			written.append((type_name,stem +"_" +type2filename(type_name)))
 		totalrows += nrows
+	write_type_list(table_dir,stem,written)
 	return(totalrows)
+
+def write_type_list(table_dir,stem,written):
+	"""Write <table_dir>/<stem>-types.tex defining \\servicetypelist as {Type}=<file stem> pairs.
+	The '-' keeps it from clashing with a <stem>_<Type>.tex file."""
+	with open(os.path.join(table_dir,stem +"-types.tex"),'w') as f:
+		f.write("% Service Types written by make_cv: {Type}=<file in this folder, without .tex>\n")
+		f.write("\\def\\servicetypelist{" +",".join("{" +str2latex(type_name) +"}=" +filestem for type_name, filestem in written) +"}\n")
 
 if __name__ == "__main__":
 	parser = argparse.ArgumentParser(description='This script outputs service data to a latex table that shows a list of service activities in the last [YEARS] years')
