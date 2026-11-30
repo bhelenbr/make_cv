@@ -109,7 +109,7 @@ def make_cv_tables(config,table_dir):
 		print('Updating personal awards table')
 		fpawards = open(table_dir +os.sep +'PersonalAwards.tex', 'w') # file to write
 		filename = os.path.join(faculty_source,config['PersonalAwardsFile'])
-		nrows = personal_awards2latex(fpawards,years,filename,max_rows=max_rows,ExcludeColumn=config['ExcludeColumn'])
+		nrows = personal_awards2latex(fpawards,years,filename,max_rows=max_rows,ExcludeColumn=config['ExcludeColumn'],type_order=config.get('PersonalAwardsTypeOrder',''))
 		fpawards.close()
 		if not(nrows):
 			os.remove(table_dir+os.sep +'PersonalAwards.tex')
@@ -132,10 +132,10 @@ def make_cv_tables(config,table_dir):
 		filename = os.path.join(faculty_source,config['ServiceFile'])
 		if config.get('ServiceGroups','combined').strip().lower() == 'separate':
 			# one file per Type: Service_<Type>.tex
-			service2latex_separate(table_dir,'Service',years,filename,max_rows=max_rows,ExcludeColumn=config['ExcludeColumn'])
+			service2latex_separate(table_dir,'Service',years,filename,max_rows=max_rows,ExcludeColumn=config['ExcludeColumn'],type_order=config.get('ServiceTypeOrder',''))
 		else:
 			fservice = open(table_dir +os.sep +'Service.tex', 'w') # file to write
-			nrows = service2latex(fservice,years,filename,max_rows=max_rows,ExcludeColumn=config['ExcludeColumn'])	
+			nrows = service2latex(fservice,years,filename,max_rows=max_rows,ExcludeColumn=config['ExcludeColumn'],type_order=config.get('ServiceTypeOrder',''))	
 			fservice.close()
 			if not(nrows):
 				os.remove(table_dir+os.sep +'Service.tex')
@@ -146,7 +146,7 @@ def make_cv_tables(config,table_dir):
 		print('Updating professional development table')
 		fprof_development = open(table_dir +os.sep +'ProfDevelopment.tex', 'w') # file to write
 		filename = os.path.join(faculty_source,config['ProfDevelopmentFile'])
-		nrows = service2latex(fprof_development,years,filename,max_rows=max_rows,ExcludeColumn=config['ExcludeColumn'],macro='profdevelopmententry')	
+		nrows = service2latex(fprof_development,years,filename,max_rows=max_rows,ExcludeColumn=config['ExcludeColumn'],macro='profdevelopmententry',type_order=config.get('ProfDevelopmentTypeOrder',''))	
 		fprof_development.close()
 		if not(nrows):
 			os.remove(table_dir+os.sep +'ProfDevelopment.tex')

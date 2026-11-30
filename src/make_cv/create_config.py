@@ -31,7 +31,10 @@ cv_keys = {'Years': '-1',
 			'ExcludeColumn': 'None',
 			'GoogleStats': 'true',
 			'ScopusStats': 'true',
-			'ServiceGroups': 'combined'
+			'ServiceGroups': 'combined',
+			'ServiceTypeOrder': 'Professional,University,School,Department,Community',
+			'ProfDevelopmentTypeOrder': 'Professional,Research,Teaching',
+			'PersonalAwardsTypeOrder': 'Professional,University,School,Department,Community'
 			}
 
 def load_personal_data(configuration):

@@ -16,10 +16,12 @@ from .stringprotect import str2latex
 from .stringprotect import years2range
 from . import global_prefs
 from .student_awards2latex import add_award_dates
+from .service2latex import order_types
 
+# default order of the Types when PersonalAwardsTypeOrder in make_cv.cfg is blank (others follow)
 names = ["Department","School","University","Professional","Community"]
 
-def personal_awards2latex(f,years,inputfile,max_rows=-1,ExcludeColumn=None):
+def personal_awards2latex(f,years,inputfile,max_rows=-1,ExcludeColumn=None,type_order=""):
 	source = inputfile # file to read
 	try:
 		source_data = pd.read_excel(source,sheet_name="Data")
@@ -51,7 +53,8 @@ def personal_awards2latex(f,years,inputfile,max_rows=-1,ExcludeColumn=None):
 	
 	total = 0
 	sections = []  # (type name, entries) for each type with at least one award
-	for name in names:
+	# Types in the order set by PersonalAwardsTypeOrder in make_cv.cfg (see service2latex.order_types)
+	for name in order_types(source_data['Type'],type_order,default_order=names):
 		table = source_data[source_data.Type == name].pivot_table(columns=['Year'], index=['Type', 'Title', 'Organization'], aggfunc='size',observed=False)
 		df = table.reset_index()
 		df = df.fillna(0)

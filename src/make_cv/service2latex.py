@@ -150,18 +150,24 @@ def write_service_entries(f,source_data,name,max_rows=-1,macro='serviceentry'):
 	# the years with at least one term, and the latest of them for sorting
 	df['years_list'] = [[year for year in year_columns if row[year] > 0] for _, row in df.iterrows()]
 	df['maxyear'] = [years_list[-1] if years_list else 0 for years_list in df['years_list']]
-	df.sort_values(by=["maxyear","Description"],inplace=True,ascending=[False,True])
-	df.reset_index(drop=True,inplace=True)
 
-	if max_rows > 0 and nrows > max_rows:
-		nrows = max_rows
-
-	# periods of the dated rows for each entry, oldest first
+	# periods of the dated rows for each entry, oldest first, and the latest Start Date for sorting
 	periods = {}
+	latest = {}
 	dated = source_data[(source_data.Type == name) & (source_data['Period'] != "")]
 	for key, group in dated.groupby(index_columns,sort=False):
 		group = group.drop_duplicates(subset=['Period']).sort_values(by='PeriodStart')
 		periods[key] = ", ".join(group['Period'])
+		latest[key] = group['PeriodStart'].max()
+
+	# most recent year first; within a year, newest Start Date first (entries without dates after
+	# the dated ones), then by Description
+	df['latest'] = pd.to_datetime([latest.get(tuple(row[c] for c in index_columns),pd.NaT) for _, row in df.iterrows()])
+	df.sort_values(by=["maxyear","latest","Description"],inplace=True,ascending=[False,False,True],na_position='last')
+	df.reset_index(drop=True,inplace=True)
+
+	if max_rows > 0 and nrows > max_rows:
+		nrows = max_rows
 
 	for count in range(nrows):
 		row = df.loc[count]
@@ -173,9 +179,22 @@ def write_service_entries(f,source_data,name,max_rows=-1,macro='serviceentry'):
 			f.write("\\" +macro +"{" +date_string +"}{" +str2latex(row['Description']) +"}{" +str2latex(row['Position']) +"}{" +str2latex(row['Organization']) +"}{" +dates +"}\n")
 	return(nrows)
 
-def service2latex(f,years,inputfile,max_rows=-1,ExcludeColumn=None,macro='serviceentry'):
+def order_types(types,type_order="",default_order=None):
+	"""Order the Type values found in the data (types, in spreadsheet order).  type_order is the
+	<Section>TypeOrder entry of make_cv.cfg (ServiceTypeOrder, ProfDevelopmentTypeOrder, ...): "Alpha" sorts the Types alphabetically; a comma-separated list
+	(e.g. Professional, University, Department) puts those Types first, in that order, followed by
+	any others in spreadsheet order; blank uses default_order the same way, or else spreadsheet order."""
+	types = [t for t in dict.fromkeys(types) if isinstance(t,str) and t.strip() != ""]
+	type_order = "" if type_order is None else str(type_order).strip()
+	if type_order.lower() == 'alpha':
+		return(sorted(types,key=str.lower))
+	listed = [t.strip() for t in type_order.split(',') if t.strip() != ""] if type_order else (default_order or [])
+	return([t for t in listed if t in types] +[t for t in types if t not in listed])
+
+def service2latex(f,years,inputfile,max_rows=-1,ExcludeColumn=None,macro='serviceentry',type_order=""):
 	"""Write the body of a rubric with all service activities: a \\subrubric for each Type followed
-	by its entries (no \\subrubric when there is only one Type).  The \\begin{rubric}{title} wrapper
+	by its entries (no \\subrubric when there is only one Type).  The Types are ordered by
+	order_types (type_order is ServiceTypeOrder or ProfDevelopmentTypeOrder in make_cv.cfg).  The \\begin{rubric}{title} wrapper
 	is supplied by \\makerubricbody in cv.tex."""
 	source_data = read_service_data(inputfile,years,ExcludeColumn)
 	if source_data is None or source_data.shape[0] == 0:
@@ -183,7 +202,7 @@ def service2latex(f,years,inputfile,max_rows=-1,ExcludeColumn=None,macro='servic
 
 	totalrows = 0
 	sections = []  # (Type, entries) for each Type with at least one entry
-	for type_name in source_data.Type.unique():
+	for type_name in order_types(source_data.Type,type_order):
 		entries = io.StringIO()
 		nrows = write_service_entries(entries,source_data,type_name,max_rows=max_rows,macro=macro)
 		if nrows > 0:
@@ -199,12 +218,12 @@ def type2filename(type_name):
 	"""File-name stem for a Type: letters and digits only (e.g. 'Committee Work' -> 'CommitteeWork')"""
 	return(re.sub(r'[^A-Za-z0-9]', '', type_name))
 
-def service2latex_separate(table_dir,stem,years,inputfile,max_rows=-1,ExcludeColumn=None,macro='serviceentry'):
+def service2latex_separate(table_dir,stem,years,inputfile,max_rows=-1,ExcludeColumn=None,macro='serviceentry',type_order=""):
 	"""Write the entries of each Type to its own rubric-body file <table_dir>/<stem>_<Type>.tex
 	(no \\begin{rubric}, no \\subrubric).  Type names are reduced to letters and digits for the file name.
 	Also writes <table_dir>/<stem>-types.tex, which defines \\servicetypelist as the list of the files
 	written, e.g. {Professional}=Service_Professional,{Committee Work}=Service_CommitteeWork, so a cv.tex
-	can find every Type (CAPTE.sty uses it for \\capteotherservice).
+	can find every Type (CAPTE.sty uses it for \\capteotherservice), in the order set by type_order.
 	Returns the total number of rows written."""
 	source_data = read_service_data(inputfile,years,ExcludeColumn)
 	written = []
@@ -213,8 +232,8 @@ def service2latex_separate(table_dir,stem,years,inputfile,max_rows=-1,ExcludeCol
 		write_type_list(table_dir,stem,written)
 		return(0)
 
-	for type_name in source_data.Type.unique():
-		if not isinstance(type_name,str) or type2filename(type_name) == "":
+	for type_name in order_types(source_data.Type,type_order):
+		if type2filename(type_name) == "":
 			continue
 		filename = os.path.join(table_dir,stem +"_" +type2filename(type_name) +".tex")
 		with open(filename,'w') as f:
