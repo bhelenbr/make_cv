@@ -26,6 +26,10 @@ def personal_awards2latex(f,years,inputfile,max_rows=-1,ExcludeColumn=None):
 	except OSError:
 		print("Could not open/read file: " + source)
 		return(0)
+
+	if 'Organization' not in source_data.columns:
+		source_data['Organization'] = ""
+	source_data['Organization'] = source_data['Organization'].fillna("").astype(str).str.strip()
 	
 	if years > 0:
 		today = date.today()
@@ -39,7 +43,7 @@ def personal_awards2latex(f,years,inputfile,max_rows=-1,ExcludeColumn=None):
 	
 	total = 0
 	for name in names:
-		table = source_data[source_data.Type == name].pivot_table(columns=['Year'], values=['Year'], index=['Type', 'Title'], aggfunc={'Year': 'count'},observed=False)
+		table = source_data[source_data.Type == name].pivot_table(columns=['Year'], values=['Year'], index=['Type', 'Title', 'Organization'], aggfunc={'Year': 'count'},observed=False)
 		df = table.reset_index()
 		df = df.fillna(0)
 		#print(df)
@@ -47,13 +51,9 @@ def personal_awards2latex(f,years,inputfile,max_rows=-1,ExcludeColumn=None):
 		nrows = df.shape[0]
 		ncols = df.shape[1]
 
-		maxyear = [0] * nrows
-		for count in range(0,nrows):
-			for year in range(2,ncols):
-				if (df.iloc[count,year] > 0):
-					maxyear[count] = year
-		df["maxyear"] = maxyear
-		df.sort_values(by=["maxyear","Title"],inplace=True,ascending=[False,True])
+		df['years_list'] = [[year for year in year_columns if row[year] > 0] for _, row in df.iterrows()]
+		df['maxyear'] = [years_list[-1] if years_list else 0 for years_list in df['years_list']]
+		df.sort_values(by=["maxyear","Title",'Organization'],inplace=True,ascending=[False,True,True])
 		df.reset_index()
 		
 		if max_rows > 0 and nrows > max_rows:
@@ -64,14 +64,17 @@ def personal_awards2latex(f,years,inputfile,max_rows=-1,ExcludeColumn=None):
 			f.write("\\subrubric{" +name +"}\n")
 			count = 0
 			while count < nrows:
+				row = df.loc[count]
 				# make date string from the actual years with entries
-				years_list = [df.columns[year][1] for year in range(2,ncols) if df.iloc[count,year] > 0]
-				date_string = years2range(years_list)
+				date_string = years2range(row['years_list'])
 				# \awardentry{years}{title}{type}: layout set in LaTeXStyles/EntryFormats.sty (pandoc gets the plain \entry*)
 				if global_prefs.usePandoc:
-					f.write("\\entry*[" +date_string +"]" +str2latex(df.iloc[count,1])+ "\n")
+					if row['Organization'] != "":
+						f.write("\\entry*[" +date_string +"]" +str2latex(row['Title'])+ ", " +str2latex(row['Organization'])+ "\n")
+					else:
+						f.write("\\entry*[" +date_string +"]" +str2latex(row['Title'])+ "\n")
 				else:
-					f.write("\\awardentry{" +date_string +"}{" +str2latex(df.iloc[count,1]) +"}{" +name +"}\n")
+					f.write("\\awardentry{" +date_string +"}{" +str2latex(row['Title']) +"}{" +name +"}{" +str2latex(row['Organization']) + "}\n")
 				count += 1
 	return(total)
 	
