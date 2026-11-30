@@ -12,6 +12,7 @@ import argparse
 
 from .stringprotect import str2latex
 from . import global_prefs
+from .student_awards2latex import add_award_dates
 from .stringprotect import abbreviate_name_list
 
 def student_awards2latex_far(f,years,inputfile):
@@ -21,6 +22,9 @@ def student_awards2latex_far(f,years,inputfile):
 	except OSError:
 		print("Could not open/read file: " + source)
 		return(0)
+
+	# optional Date column: a blank Year comes from the Date
+	df = add_award_dates(df)
 	
 	if years > 0:
 		today = date.today()

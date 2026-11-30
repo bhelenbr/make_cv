@@ -8,12 +8,14 @@ import pandas as pd
 import os
 import sys
 import argparse
+import io
 
 from datetime import date
 
 from .stringprotect import str2latex
 from .stringprotect import years2range
 from . import global_prefs
+from .student_awards2latex import add_award_dates
 
 names = ["Department","School","University","Professional","Community"]
 
@@ -30,6 +32,8 @@ def personal_awards2latex(f,years,inputfile,max_rows=-1,ExcludeColumn=None):
 	if 'Organization' not in source_data.columns:
 		source_data['Organization'] = ""
 	source_data['Organization'] = source_data['Organization'].fillna("").astype(str).str.strip()
+	# optional Date column (printed as mm/yyyy, or mm/dd/yyyy if it has a day); a blank Year comes from the Date
+	source_data = add_award_dates(source_data)
 	
 	if years > 0:
 		today = date.today()
@@ -39,43 +43,54 @@ def personal_awards2latex(f,years,inputfile,max_rows=-1,ExcludeColumn=None):
 		if source_data.shape[0] == 0:
 			return(0)
 	
+	# dates string (e.g. 09/2023, 10/2024) for each award that has a Date
+	dated = source_data[source_data['Dates'] != ""].sort_values(by='DateValue').drop_duplicates(subset=['Type','Title','Organization','Dates'])
+	periods = dated.groupby(['Type','Title','Organization'])['Dates'].agg(", ".join).to_dict()
+
 	#table = source_data.pivot_table(columns=['Year'], values=['Year'], index=['Type', 'Title'], aggfunc={'Year': 'count'},observed=False)
 	
 	total = 0
+	sections = []  # (type name, entries) for each type with at least one award
 	for name in names:
-		table = source_data[source_data.Type == name].pivot_table(columns=['Year'], values=['Year'], index=['Type', 'Title', 'Organization'], aggfunc={'Year': 'count'},observed=False)
+		table = source_data[source_data.Type == name].pivot_table(columns=['Year'], index=['Type', 'Title', 'Organization'], aggfunc='size',observed=False)
 		df = table.reset_index()
 		df = df.fillna(0)
-		#print(df)
-		#print(df.columns)
 		nrows = df.shape[0]
-		ncols = df.shape[1]
 
+		year_columns = list(table.columns)  # ascending
 		df['years_list'] = [[year for year in year_columns if row[year] > 0] for _, row in df.iterrows()]
 		df['maxyear'] = [years_list[-1] if years_list else 0 for years_list in df['years_list']]
 		df.sort_values(by=["maxyear","Title",'Organization'],inplace=True,ascending=[False,True,True])
-		df.reset_index()
+		df.reset_index(inplace=True)
 		
 		if max_rows > 0 and nrows > max_rows:
 			nrows = max_rows
 			
 		total += nrows
 		if nrows > 0: 
-			f.write("\\subrubric{" +name +"}\n")
+			out = io.StringIO()
+			sections.append((name,out))
 			count = 0
 			while count < nrows:
 				row = df.loc[count]
 				# make date string from the actual years with entries
 				date_string = years2range(row['years_list'])
-				# \awardentry{years}{title}{type}: layout set in LaTeXStyles/EntryFormats.sty (pandoc gets the plain \entry*)
+				dates = periods.get((row['Type'],row['Title'],row['Organization']),"")
+				# \awardentry{years}{title}{organization}{dates}: layout set in LaTeXStyles/EntryFormats.sty (pandoc gets the plain \entry*)
 				if global_prefs.usePandoc:
 					if row['Organization'] != "":
-						f.write("\\entry*[" +date_string +"]" +str2latex(row['Title'])+ ", " +str2latex(row['Organization'])+ "\n")
+						out.write("\\entry*[" +date_string +"]" +str2latex(row['Title'])+ ", " +str2latex(row['Organization'])+ "\n")
 					else:
-						f.write("\\entry*[" +date_string +"]" +str2latex(row['Title'])+ "\n")
+						out.write("\\entry*[" +date_string +"]" +str2latex(row['Title'])+ "\n")
 				else:
-					f.write("\\awardentry{" +date_string +"}{" +str2latex(row['Title']) +"}{" +name +"}{" +str2latex(row['Organization']) + "}\n")
+					out.write("\\awardentry{" +date_string +"}{" +str2latex(row['Title']) +"}{" +str2latex(row['Organization']) +"}{" +dates + "}\n")
 				count += 1
+
+	# a \\subrubric heading for each type only when there is more than one type
+	for name, out in sections:
+		if len(sections) > 1:
+			f.write("\\subrubric{" +name +"}\n")
+		f.write(out.getvalue())
 	return(total)
 	
 if __name__ == "__main__":

@@ -11,21 +11,16 @@ import argparse
 
 from .stringprotect import str2latex
 from . import global_prefs
+from .service2latex import read_service_data
 
 
 def service2latex_far(f,years,inputfile):
-	source = inputfile # file to read
-	try:
-		source_data = pd.read_excel(source,sheet_name="Data")
-	except OSError:
-		print("Could not open/read file: " + source)
+	# same reading as the CV: rows with Start/End Date columns become one row per calendar year
+	source_data = read_service_data(inputfile,years)
+	if source_data is None:
 		return(0)
-
-	if years > 0:
-		today = date.today()
-		year = today.year
-		begin_year = year - years
-		source_data = source_data[source_data['Calendar Year'].apply(lambda x: int(x)) >= begin_year]
+	if 'Hours/Semester' not in source_data.columns:
+		source_data['Hours/Semester'] = ""
 
 	source_data.sort_values(by=['Calendar Year', 'Term', 'Type', 'Description'], inplace=True, ascending = [False,True,True,True])
 	df = source_data.reset_index()

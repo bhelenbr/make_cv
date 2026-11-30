@@ -12,6 +12,27 @@ from datetime import date
 
 from .stringprotect import str2latex
 from .stringprotect import abbreviate_name_list
+from . import global_prefs
+from .service2latex import parse_date, format_date
+import argparse
+
+def add_award_dates(source_data):
+	"""Optional Date column: adds Dates (mm/yyyy or mm/dd/yyyy, see parse_date; empty without a Date)
+	and DateValue (for sorting), and fills a blank Year from the Date.  Year becomes numeric."""
+	source_data = source_data.copy()
+	source_data['Dates'] = ""
+	source_data['DateValue'] = pd.NaT
+	if 'Date' in source_data.columns:
+		parsed = [parse_date(value) for value in source_data['Date']]
+		dates = pd.Series([p[0] if p is not None else pd.NaT for p in parsed],index=source_data.index,dtype='datetime64[ns]')
+		source_data['DateValue'] = dates
+		source_data['Dates'] = [format_date(*p) if p is not None else "" for p in parsed]
+		years = pd.to_numeric(source_data['Year'],errors='coerce') if 'Year' in source_data.columns else pd.Series(float('nan'),index=source_data.index)
+		source_data['Year'] = years.where(years.notna(),dates.dt.year)
+	source_data['Year'] = pd.to_numeric(source_data['Year'],errors='coerce')
+	source_data = source_data[source_data['Year'].notna()]
+	source_data['Year'] = source_data['Year'].astype(int)
+	return(source_data)
 
 def student_awards2latex(f,years,inputfile,max_rows=-1,ExcludeColumn=None):
 	source = inputfile # file to read
@@ -21,8 +42,10 @@ def student_awards2latex(f,years,inputfile,max_rows=-1,ExcludeColumn=None):
 			source_data = source_data[source_data[ExcludeColumn] != True]
 	except OSError:
 		print("Could not open/read file: " + source)
-		return
-	
+		return(0)
+
+	source_data = add_award_dates(source_data)
+
 	if years > 0:
 		today = date.today()
 		year = today.year
@@ -44,7 +67,14 @@ def student_awards2latex(f,years,inputfile,max_rows=-1,ExcludeColumn=None):
 
 		count = 0
 		while count < nrows:
-			f.write("\\entry*[" +str2latex(df.loc[count,"Year"]) +"] {\\em " +str2latex(df.loc[count,"Title"]) + "} " +abbreviate_name_list(df.loc[count,"Student"]) +"\n")
+			year_string = str(df.loc[count,"Year"])
+			if year_string.endswith(".0"):
+				year_string = year_string[:-2]
+			# \studentawardentry{year}{title}{students}{dates}: layout set in LaTeXStyles/EntryFormats.sty (pandoc gets the plain \entry*)
+			if global_prefs.usePandoc:
+				f.write("\\entry*[" +str2latex(year_string) +"] {\\em " +str2latex(df.loc[count,"Title"]) + "} " +abbreviate_name_list(df.loc[count,"Student"]) +"\n")
+			else:
+				f.write("\\studentawardentry{" +str2latex(year_string) +"}{" +str2latex(df.loc[count,"Title"]) + "}{" +abbreviate_name_list(df.loc[count,"Student"]) +"}{" +df.loc[count,"Dates"] +"}\n")
 			count += 1
 	
 	
