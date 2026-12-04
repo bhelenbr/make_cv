@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
-# This script converts .json editor lists from publons into an .csv file
-# To run "publons_editor.py <filename> > <outputname.csv>"
+# This script converts .json editor lists from web of science into an .csv file
+# To run "wos_editor.py <filename> > <outputname.csv>"
 
 import json
 import sys

@@ -25,7 +25,7 @@ from make_cv.bib_add_citations_scopus import bib_add_citations_scopus
 
 from .create_config import create_config
 from .create_config import verify_config, load_personal_data
-from .reviews2excel_publons import reviews2excel_publons
+from .reviews2excel_wos import reviews2excel_wos
 from .reviews2excel_orcid import reviews2excel_orcid
 from .author_stats2latex import Google_stats2latex
 from .author_stats2latex import Scopus_stats2latex
@@ -438,17 +438,18 @@ def process_default_args(config,args):
 		
 	# convert a reviewing history json file from Web of Science
 	reviewfile = config['ReviewsFile']
-	name_extension_tuple = os.path.splitext(reviewfile)
-	if name_extension_tuple[1] == '.json':
-		xls = os.path.join(faculty_source,name_extension_tuple[0] +'.xlsx')
-		json = os.path.join(faculty_source,reviewfile)
-		if os.path.exists(json):
-			print('Converting json reviewing file')
-			reviews2excel_publons(json,xls)
-		elif config.getint('GetNewOrcidEntries') != 0:
-			if not (config['ORCID'] == ""):
-				reviews2excel_orcid(config['ORCID'],xls)
-		config['ReviewsFile'] = name_extension_tuple[0] +'.xlsx'
+	json = os.path.join(faculty_source,reviewfile +'_wos.json')
+	if os.path.exists(json):
+		print('Converting json reviewing file')
+		xls = os.path.join(faculty_source,reviewfile +'_wos.xlsx')
+		reviews2excel_wos(json,xls)
+		os.remove(json)
+
+	# get reviewing history from Orcid
+	if config.getint('GetNewOrcidEntries') != 0:
+		if not (config['ORCID'] == ""):
+			xls = os.path.join(faculty_source,reviewfile +'_orcid.xlsx')
+			reviews2excel_orcid(config['ORCID'],xls)
 
 	pybliometricsInit = False
 	if config.getint('GetNewScopusEntries') != 0:

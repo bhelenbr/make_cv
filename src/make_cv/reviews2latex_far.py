@@ -3,7 +3,7 @@
 # that shows a list of journals reviewed for and the number of papers reviewed for each
 # journal in the last 5 years
 # 
-# To run "reviews2latex_publons.py <filename> <outputname.txt>"
+# To run "reviews2latex_wos.py <filename> <outputname.txt>"
 
 # import modules
 import pandas as pd
@@ -17,14 +17,46 @@ from datetime import date
 from .stringprotect import str2latex
 from . import global_prefs
 
-def reviews2latex_far(f,years,inputfile,max_rows=-1):
-	source = inputfile  # file to read
-	try:
-		reviews = pd.read_excel(source,header=0,sheet_name='Data')
-	except OSError:
-		print("Could not open/read file: " + source)
-		return
+def read_reviews(inputfile):
+	source_wos = inputfile +"_wos.xlsx" # web of science data
+	source_orcid = inputfile +"_orcid.xlsx" # orcid data
+	source_user = inputfile +"_user.xlsx" # user data
+	df1 = None
+	if os.path.exists(source_wos):
+		try:
+			df1 = pd.read_excel(source_wos,header=0,sheet_name='Data')
+			df1['source'] = 'Web of Science'
+		except OSError:
+			print("Error reading file: " + source_wos)
+			return (None)
+	elif os.path.exists(source_orcid):
+		try:
+			df1 = pd.read_excel(source_orcid,header=0,sheet_name='Data')
+			df1['source'] = 'ORCID'
+		except OSError:
+			print("Error reading file: " + source_orcid)
+			return (None)
 
+	df_total = df1
+	if os.path.exists(source_user):
+		# append excel file 1 to 2 - creates new data file
+		# with open(file_path3, encoding="latin-1") as f3:
+		try:
+			df2 = pd.read_excel(source_user,sheet_name='Data')
+			df2['source'] = 'User'
+			df_total = pd.concat([df1, df2]) if df1 is not None else df2
+		except OSError:
+			print("Error reading file: " + source_user)
+			df_total = df1
+
+	return(df_total)
+
+def reviews2latex_far(f,years,inputfile,max_rows=-1):
+	reviews = read_reviews(inputfile)
+	if reviews is None:
+		print("No reviews data found in " +inputfile)
+		return(0)
+	
 	if years > 0:
 		today = date.today()
 		year = today.year
