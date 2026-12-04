@@ -87,19 +87,8 @@ def reviews2excel_orcid(orcid,outputfile):
 			startdate.append(r["date"])
 			rounds.append(1)
 	
-	df1 = pd.DataFrame({'Journal':journal,'Start':startdate,'Rounds':rounds})
-	file_path3 = "reviews_nonpublons.xlsx"
-
-	# append excel file 1 to 2 - creates new data file
-	# with open(file_path3, encoding="latin-1") as f3:
-	output_dir = os.path.dirname(outputfile)
-	try:
-		df2 = pd.read_excel(output_dir +os.sep +file_path3,sheet_name='Data')
-		df_total = pd.concat([df1, df2])
-	except FileNotFoundError as e:
-		df_total = df1
-
-	excelfile = df_total.to_excel(outputfile, index=False,sheet_name='Data')
+	df = pd.DataFrame({'Journal':journal,'Start':startdate,'Rounds':rounds})
+	excelfile = df.to_excel(outputfile, index=False,sheet_name='Data')
 
 
 # ------------------------------------------------------------
