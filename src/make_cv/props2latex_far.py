@@ -19,15 +19,16 @@ def props2latex_far(f,years,inputfile,max_rows=-1):
 	source = inputfile # file to read
 	try:
 		props = pd.read_excel(source,sheet_name="Data",header=0,dtype={'Sponsor':str,'Long Descr':str})
-		# Ensure 'Allocated Amt' is numeric; convert non-numeric entries to NaN, then fill with 0
-		if 'Allocated Amt' in props.columns:
-			props['Allocated Amt'] = pd.to_numeric(props['Allocated Amt'], errors='coerce').fillna(0)
-		else:
-			props['Allocated Amt'] = 0
+		# Ensure the amounts are numeric; non-numeric entries become NaN, then are filled
 		if 'Total Cost' in props.columns:
 			props['Total Cost'] = pd.to_numeric(props['Total Cost'], errors='coerce').fillna(0)
 		else:
 			props['Total Cost'] = 0
+		# a blank (or non-numeric) Allocated Amt defaults to the Total Cost
+		if 'Allocated Amt' in props.columns:
+			props['Allocated Amt'] = pd.to_numeric(props['Allocated Amt'], errors='coerce').fillna(props['Total Cost'])
+		else:
+			props['Allocated Amt'] = props['Total Cost']
 	except:
 		print("Could not open/read file: " + source)
 		return(0)

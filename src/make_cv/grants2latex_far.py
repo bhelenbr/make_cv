@@ -23,14 +23,15 @@ def dollars2latex(dollars):
 def grants2latex_far(f,years,inputfile,max_rows=-1,ExcludeColumn=None):
 	try:
 		props = pd.read_excel(inputfile,sheet_name="Data",header=0)
-		if 'Allocated Amt' in props.columns:
-			props['Allocated Amt'] = pd.to_numeric(props['Allocated Amt'], errors='coerce').fillna(0)
-		else:
-			props['Allocated Amt'] = 0
 		if 'Total Cost' in props.columns:
 			props['Total Cost'] = pd.to_numeric(props['Total Cost'], errors='coerce').fillna(0)
 		else:
 			props['Total Cost'] = 0
+		# a blank (or non-numeric) Allocated Amt defaults to the Total Cost
+		if 'Allocated Amt' in props.columns:
+			props['Allocated Amt'] = pd.to_numeric(props['Allocated Amt'], errors='coerce').fillna(props['Total Cost'])
+		else:
+			props['Allocated Amt'] = props['Total Cost']
 	except OSError:
 		print("Could not open/read file: " + inputfile)
 		return(0)
