@@ -17,17 +17,20 @@ from . import global_prefs
 
 def parse_date(value):
 	"""(timestamp, has_day) for a date cell, or None if it is blank or not a date.  A text cell
-	written as mm/yyyy (09/2023) or yyyy-mm has no day; other text (09/15/2023) has one.  An Excel
+	written as mm/yyyy (09/2023), mm/yy (09/23) or yyyy-mm has no day; other text (09/15/2023,
+	09/15/23) has one.  Two-digit years are 2000 + yy.  An Excel
 	date cell always holds a day, so it counts as having one unless it is the 1st (Excel stores a
 	typed 9/2023 as 9/1/2023); type a text 09/01/2023 to print a 1st."""
 	if value is None or (not isinstance(value,str) and pd.isna(value)):
 		return(None)
 	if isinstance(value,str):
 		text = value.strip()
-		match = re.fullmatch(r'(\d{1,2})/(\d{4})',text) or re.fullmatch(r'(\d{4})-(\d{1,2})',text)
+		match = re.fullmatch(r'(\d{1,2})/(\d{4}|\d{2})',text) or re.fullmatch(r'(\d{4})-(\d{1,2})',text)
 		if match:
 			first, second = match.groups()
 			month, year = (first, second) if '/' in text else (second, first)
+			if len(year) == 2:
+				year = 2000 +int(year)
 			try:
 				return(pd.Timestamp(int(year),int(month),1),False)
 			except ValueError:
@@ -54,12 +57,12 @@ def date_period(start,end,ongoing,start_day=False,end_day=False):
 def parse_period(start_value,end_value):
 	"""(start, end, period string) for Start Date / End Date cell values, or None if there is no
 	valid Start Date.  End Date blank means a one-time event on the Start Date; End Date "present"
-	means ongoing (end = today).  Dates print with the day only if they have one (see parse_date)."""
+	or "current" means ongoing (end = today).  Dates print with the day only if they have one (see parse_date)."""
 	parsed_start = parse_date(start_value)
 	if parsed_start is None:
 		return(None)
 	start, start_day = parsed_start
-	ongoing = isinstance(end_value,str) and end_value.strip().lower() == "present"
+	ongoing = isinstance(end_value,str) and end_value.strip().lower() in ("present","current")
 	if ongoing:
 		return(start,pd.Timestamp(date.today()),date_period(start,None,True,start_day))
 	parsed_end = parse_date(end_value)
@@ -69,7 +72,7 @@ def parse_period(start_value,end_value):
 def expand_dated_rows(source_data,year_column='Calendar Year'):
 	"""Rows with a Start Date (optional Start Date / End Date columns) become one row per calendar
 	year they cover (in year_column), so they group and count like the year-based rows.  See
-	parse_period for blank and "present" End Dates.  Each row gets Period (e.g. 09/2023 -- 05/2025,
+	parse_period for blank and "present"/"current" End Dates.  Each row gets Period (e.g. 09/2023 -- 05/2025,
 	empty for rows without a Start Date) and PeriodStart."""
 	source_data = source_data.copy()
 	source_data['Period'] = ""
