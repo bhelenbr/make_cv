@@ -331,7 +331,11 @@ def bib_get_entries_orcid(bibfile, orcid, years, outputfile):
 			if YN.upper() != 'Y':
 				continue
 		
-		bib_database = bibtexparser.loads(bibtex_str, tbparser)	
+		nbefore = len(bib_database.entries)
+		bib_database = bibtexparser.loads(bibtex_str, tbparser)
+		if global_prefs.quiet:
+			for entry in bib_database.entries[nbefore:]:
+				entry['status'] = 'new'  # added without review in quiet mode; far_web_app acknowledges it
 
 	writer = BibTexWriter()
 	writer.order_entries_by = None

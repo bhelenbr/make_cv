@@ -57,6 +57,8 @@ def process_entry(paperbibentry,pub_id,year):
 	add_keyword(paperbibentry)
 	title_str = paperbibentry.get('title', '') or ''
 	paperbibentry['ID'] = make_title_id(title_str,str(year))
+	if global_prefs.quiet:
+		paperbibentry['status'] = 'new'  # added without review in quiet mode; far_web_app acknowledges it
 
 def bib_get_entries_google(bibfile, author_id, years, outputfile, scraper_id=None):
 	
@@ -171,6 +173,8 @@ def bib_get_entries_google(bibfile, author_id, years, outputfile, scraper_id=Non
 					print('Patent found:\n ' + bibtex_str)
 					bib_database_patent = bibtexparser.loads(bibtex_str, tbparser)
 					bib_database_patent.entries[-1]['google_pub_id'] = pub_id
+					if global_prefs.quiet:
+						bib_database_patent.entries[-1]['status'] = 'new'
 					continue
 				else:
 					print('Patent not found: ' + (num_search.group(1) if num_search else pub['bib']['citation']))

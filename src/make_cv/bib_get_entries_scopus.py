@@ -192,7 +192,11 @@ def bib_get_entries_scopus(bibfile, author_id, years, outputfile):
                 if yn != "Y":
                     continue
 
+            nbefore = len(bib_db.entries)
             bib_db = bibtexparser.loads(bib, tbparser)
+            if global_prefs.quiet:
+                for entry in bib_db.entries[nbefore:]:
+                    entry['status'] = 'new'  # added without review in quiet mode; far_web_app acknowledges it
 
     writer = BibTexWriter()
     writer.order_entries_by = None
