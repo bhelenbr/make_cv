@@ -12,6 +12,7 @@ import argparse
 from .stringprotect import str2latex
 from . import global_prefs
 from .stringprotect import abbreviate_name_list
+from .teaching2latex_far import terms
 
 def UR2latex_far(f,years,inputfile):
 	source = inputfile # file to read
@@ -28,7 +29,11 @@ def UR2latex_far(f,years,inputfile):
 		begin_year = year - years
 		df = df[(df['Calendar Year'] >= begin_year)]
 		
-	df.sort_values(by=['Calendar Year','Term'], inplace=True, ascending = [False,True])
+	# Newest year first; within a year the later term (by its position in
+	# teaching2latex_far.terms) first; blank or unlisted terms last.
+	term_order = {name.lower(): num for num, name in terms}
+	df['_term_order'] = df['Term'].apply(lambda t: term_order.get(str(t).strip().lower(), -1))
+	df.sort_values(by=['Calendar Year','_term_order'], inplace=True, ascending = [False,False])
 	df.reset_index(inplace=True)
 	
 	nrows = df.shape[0]
