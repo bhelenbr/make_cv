@@ -110,10 +110,12 @@ def make_far_tables(config,table_dir):
 		print('Updating prospective visit counts')
 		df = pd.read_excel(filename,skiprows=0)
 		nvisits = df["Visits"].iloc[-1]
+		napps = df["Applications"].iloc[-1]
+		naccepts = df["Accepts"].iloc[-1]
 		ndeposits = df["Deposits"].iloc[-1]
 		nyear = df["Year"].iloc[-1]
 		f = open(table_dir +os.sep +'ProspectiveVisits.tex', 'w') # file to write
-		f.write(f"Prospective visits in {nyear}: {nvisits} with {ndeposits} deposits \\par\n")
+		f.write(f"Prospective visits in {nyear}: {nvisits} with {napps} applications and {naccepts} accepts and {ndeposits} deposits \\par\n")
 		f.close()
 	
 	# Undergraduate Research
