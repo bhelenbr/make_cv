@@ -40,6 +40,7 @@ from .props2latex_far import props2latex_far
 from .UR2latex import UR2latex
 from .bib2latex_far import bib2latex_far
 from .thesis2latex_far import thesis2latex_far
+from .thesis_committee2latex_far import thesis_committee2latex_far
 from .personal_awards2latex import personal_awards2latex
 from .student_awards2latex import student_awards2latex
 from .service2latex import service2latex, service2latex_separate
@@ -187,6 +188,18 @@ def make_cv_tables(config,table_dir):
 		fthesis.close()
 		if not(nrows):
 			os.remove(table_dir+os.sep +'Theses.tex')
+
+	# Thesis Committees
+	[include,years,max_rows] = getSectionVals(config,'ThesisCommittees')
+	if include:
+		filename = os.path.join(faculty_source,config['ThesisCommitteesFile'])
+		if os.path.isfile(filename):
+			print('Updating thesis committees table')
+			fcommittees = open(table_dir +os.sep +'ThesisCommittees.tex', 'w') # file to write
+			nrows = thesis_committee2latex_far(fcommittees,years,filename,max_rows=max_rows)
+			fcommittees.close()
+			if not(nrows):
+				os.remove(table_dir+os.sep +'ThesisCommittees.tex')
 	
 	# Undergraduate Research
 	[include,years,max_rows] = getSectionVals(config,'UndergradResearch')	
@@ -243,7 +256,7 @@ def add_default_args(parser):
 	parser.add_argument('-b','--begin', help='create default directory structure & files named <>',)
 	parser.add_argument('-d','--data_dir', help='the name of root directory containing the data folders')
 	parser.add_argument('-f','--configfile', default='make_cv.cfg', help='the configuration file, default is make_cv.cfg')
-	parser.add_argument('-F','--file', help='override data file location in config file.  Format is NAME=<file name> where NAME can be: Scholarship, PersonalAwards, StudentAwards, Service, Reviews, CurrentGradAdvisees, GradTheses, UndergradResearch, Teaching, Proposals, Grants', action='append')
+	parser.add_argument('-F','--file', help='override data file location in config file.  Format is NAME=<file name> where NAME can be: Scholarship, PersonalAwards, StudentAwards, Service, Reviews, CurrentGradAdvisees, GradTheses, ThesisCommittees, UndergradResearch, Teaching, Proposals, Grants', action='append')
 	parser.add_argument('-G','--GoogleID', help='GoogleID (used for finding new publications()')
 	parser.add_argument('-g','--GetNewGoogleEntries', help='search for and add new entries from the last N (default 1) years to the .bib file', nargs='?', const='1')
 	parser.add_argument('-I','--SearchForDOIs', help='search for and add missing DOIs to the .bib file',  choices=['true','false'])
