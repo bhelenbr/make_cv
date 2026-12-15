@@ -73,6 +73,16 @@ def teaching2latex_far(f,years,inputfile,private=False,sortbycourse=False,shortf
 	else:
 		df['course_title'] = df['course_title'].fillna("")
 
+	for col in ['19','20']:
+		count = 'count_' + col
+		mean = 'mean_' + col
+		if count not in df.columns:
+			df[count] = 0
+			df[mean] = 0
+		else:
+			df[count] = df[count].fillna(0)
+			df[mean] = df[mean].fillna(0)
+
 	if 'STRM' not in df.columns:
 		df['STRM'] = df['term'].apply(term2STRM)
 
