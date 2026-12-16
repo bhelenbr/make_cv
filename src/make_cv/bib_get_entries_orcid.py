@@ -250,14 +250,6 @@ def bibtex_entry(work):
 	return "\n".join(bib)
 
 def bib_get_entries_orcid(bibfile, orcid, years, outputfile):
-
-	# Set starting year for search
-	if years > 0:
-		today = date.today()
-		year = today.year
-		begin_year = year - years
-	else:
-		begin_year = 0
 		
 	# get list of publication identifiers in existing file
 	tbparser = BibTexParser(common_strings=True)
@@ -267,6 +259,15 @@ def bib_get_entries_orcid(bibfile, orcid, years, outputfile):
 		bib_database = bibtexparser.load(bibtex_file, tbparser)
 	entries = bib_database.entries
 	bib_entry_ids = make_bibtex_id_list(entries)
+
+	# entries found from ORCID are marked with an orcid_put_code field
+	OrcidYear = max((getyear(entry) for entry in entries if "orcid_put_code" in entry), default=1900)		# Set starting year for search
+	if years > 0:
+		today = date.today()
+		year = today.year
+		begin_year = year - years
+	else:
+		begin_year = OrcidYear +years
 		
 	# Get all works from orcid
 	groups = get_all_works(orcid)
@@ -293,7 +294,10 @@ def bib_get_entries_orcid(bibfile, orcid, years, outputfile):
 		# Skip entries that have matching doi database
 		doi = extract_doi(work)
 		if doi is not None:
-			if any(doi.lower() == entry_doi for _, _, entry_doi in bib_entry_ids):
+			doi_match = [i for i, _, entry_doi in bib_entry_ids if doi.lower() == entry_doi]
+			if doi_match:
+				if "orcid_put_code" not in entries[doi_match[0]]:
+					entries[doi_match[0]]["orcid_put_code"] = str(put_code)
 				continue
 		
 		title = safe_value(work, "title", "title", "value")
@@ -305,6 +309,8 @@ def bib_get_entries_orcid(bibfile, orcid, years, outputfile):
 		matched = False
 		for i, entry_title_id, _ in bib_entry_ids:
 			if title_id == entry_title_id:
+				if "orcid_put_code" not in entries[i]:
+					entries[i]["orcid_put_code"] = str(put_code)
 				if doi is not None:
 					print(f"Adding DOI {doi} to existing entry {title_id}")
 					entries[i]["doi"] = doi
@@ -323,6 +329,8 @@ def bib_get_entries_orcid(bibfile, orcid, years, outputfile):
 		
 		bibtex_str = completer.write_string()[0]
 		bibtex_str = bibtex_str2latex(bibtex_str)
+		# add put code to bibtex entry after the citation key
+		bibtex_str = re.sub(r"(@\w+\s*\{[^,\n]*,)", lambda m: m.group(1) +f"\n  orcid_put_code = {{{put_code}}},", bibtex_str, count=1)
 		print(bibtex_str)
 		
 		if not global_prefs.quiet:

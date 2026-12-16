@@ -113,8 +113,6 @@ def build_bibtex(ab):
 
 def bib_get_entries_scopus(bibfile, author_id, years, outputfile):
 
-    begin_year = date.today().year - years if years > 0 else 0
-
     tbparser = BibTexParser(common_strings=True)
     tbparser.expect_multiple_parse = True
 
@@ -123,6 +121,13 @@ def bib_get_entries_scopus(bibfile, author_id, years, outputfile):
 
     entries = bib_db.entries
     existing_ids = make_bibtex_id_list(entries)
+    
+    ScopusYear = max((getyear(entry) for entry in entries if "eid" in entry), default=1900)		# Set starting year for search
+    if years > 0:
+        year = date.today().year
+        begin_year = year - years
+    else:
+        begin_year = ScopusYear +years
 
     try:
         author = AuthorRetrieval(author_id)

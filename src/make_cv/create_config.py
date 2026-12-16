@@ -17,6 +17,7 @@ defaults = {'data_dir': '../..',
 				'SearchForDOIs': 'false',
 				'GetNewOrcidEntries':'0',
 				'GetNewScopusEntries':'0',
+				'GetNewOpenAlexEntries':'0',
 				'UsePandoc': 'false'}
 
 cv_keys = {'Years': '-1',
@@ -31,6 +32,7 @@ cv_keys = {'Years': '-1',
 			'ExcludeColumn': 'None',
 			'GoogleStats': 'true',
 			'ScopusStats': 'true',
+			'OpenAlexStats': 'true',
 			'ServiceGroups': 'combined',
 			'ServiceTypeOrder': 'Professional,University,School,Department,Community',
 			'ProfDevelopmentTypeOrder': 'Professional,Research,Teaching',
@@ -38,10 +40,10 @@ cv_keys = {'Years': '-1',
 			}
 
 def load_personal_data(configuration):
-	"""Read IDs (googleid, webscraperid, scopusid, orcid) from bio_dir/personal_data.txt
+	"""Read IDs (googleid, webscraperid, scopusid, orcid, openalexid) from bio_dir/personal_data.txt
 	and put them in configuration['DEFAULT']. If the file doesn't exist, create it.
 	Missing IDs are set to "". Always returns the configuration."""
-	pdata = {'googleid': '', 'webscraperid': '', 'scopusid': '', 'orcid': ''}
+	pdata = {'googleid': '', 'webscraperid': '', 'scopusid': '', 'orcid': '', 'openalexid': ''}
 	# keep any IDs already in the config (e.g. from an old-style config file)
 	for k in pdata:
 		if k in configuration['DEFAULT'].keys():

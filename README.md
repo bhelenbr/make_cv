@@ -1,6 +1,6 @@
 ### make\_cv
 
-make\_cv is a program that uses Python and LaTex to make a faculty curriculum vitae.  For tenure and promotion, faculty need a c.v. that keeps track of everything they have done in their careers.  For most of the data (awards, service, grants, etc…), the basic methodology that make\_cv uses is to keep the data in its most natural format and then process it using Python’s pandas to create LaTeX tabularx tables which are then generated into a c.v.  For scholarship items the system uses a .bib file to store the data and then uses biber to create publications lists (journal articles, conferences, books, etc…).  make\_cv has several features built in to make managing this data easier.  For example, it interfaces with google scholar to update citation counts for each journal article and it uses the provided data on student advisees to mark student authors in the bibliography.   It will also use bibtexautocomplete to fill in missing DOI data for publications.  The following describes its set-up and use.  Other utilities are provided to make web pages from your data (make\_web), faculty activity reports (make\_far), and an NSF collaborator list (make\_nsfcoa).  make\_far offers a \-y flag to limit the number of years of data that are used to make the activity report and the formatting of the data is always chronological.  The default is 3 years of data.
+make\_cv is a program that uses Python and LaTex to make a faculty curriculum vitae.  For tenure and promotion, faculty need a c.v. that keeps track of everything they have done in their careers.  For most of the data (awards, service, grants, etc…), the basic methodology that make\_cv uses is to keep the data in its most natural format and then process it using Python’s pandas to create LaTeX xltabular tables which are then generated into a c.v.  For scholarship items the system uses a .bib file to store the data and then uses biber to create publications lists (journal articles, conferences, books, etc…).  make\_cv has several features built in to make managing this data easier.  For example, it interfaces with google scholar, scopus, and orcid to update citation counts for each journal article and it uses the provided data on student advisees to mark student authors in the bibliography.   It will also use bibtexautocomplete to fill in missing DOI data for publications.  The following describes its set-up and use.  Additional utilities are provided to make web pages from your data (make\_web), faculty activity reports (make\_far), and an NSF collaborator list (make\_nsfcoa).  make\_far offers a \-y flag to limit the number of years of data that are used to make the activity report and the formatting of the data is always chronological.  The default is 3 years of data.
 
 ### Installation & Quick Start:
 
@@ -16,9 +16,11 @@ You don’t need any of the IDs to use make\_cv, but to automatically update you
 
 For ORCID, go to their [site](https://orcid.org) and search for your last name.  If you don’t have an ORCID,  the instructions are [here](https://support.orcid.org/hc/en-us/articles/360006897454-How-do-I-register-for-an-ORCID-ID) for obtaining one.  If you click on your ORCID number it will take you to your personal information and in the left sidebar it will also list your Scopus ID if that exists.   Note that Scopus requires a subscription which your University may or may not have.  Just eliminate the \-S stuff if you don’t want to use Scopus.
 
+[OpenAlex](https://openalex.org) is a free, open index of scholarly works and is a good alternative when Google Scholar blocks requests.  make\_cv finds you in OpenAlex using your ORCID, so it needs no extra ID (if OpenAlex has no ORCID for you, search for yourself at [openalex.org](https://openalex.org) and put the author ID, e.g. `A5023888391`, after `openalexid =` in “`personal_data.txt`” or use \-A).  OpenAlex asks for a free API key ([openalex.org/settings/api](https://openalex.org/settings/api)); the first time you use \-a make\_cv asks for it and stores it in `~/.cache/openalex_api_key.txt`.
+
 The `-b` flag tells make\_cv to create a new data directory.  For example “`make_cv -b myData”` creates the default data folders and files in a folder called `myData` in the current working directory.  The folder “`make_cv”`in the `myData` folder contains subfolders for several different outputs.  To make the example cv, cd to “`<folder name>/make_cv/CV”`. In this folder is a text file called “`make_cv.cfg”.` This is a text file that can be edited with any text editor and can be used to control things like what sections are included and limiting the number of entries in each section either by year or by number of entries.  To make the folder, a `”git clone”`  command is used so if there are updates to the template files in the folder, they can be retrieved by executing the command `”git pull”` in the `myData` folder.
 
-Look through the folders and files created and add any additional data that you would like or leave it blank and that section will be ignored.  The format and usage of these files is described below.
+Look through the folders and files created and add any additional data that you would like or leave it blank and that section will be ignored.  If you have a current CV, claude is really good at filling in all the templates with your current data.  Give Claude access to the folder and upload your cv, then ask it to fill in the templates.  The format and usage of the files is described below.  All of the excel files has a “Notes” tab which also explains the format.
 
 Edit the personal data in the files in the folder “`make_cv/PersonalData”.` At the top of the file “`ContactInfo.tex”` change the command `\boldname{Lastname}{F}` to your last name and first initial to have your name bolded in the bibliography.  The files “`Education.tex”`  and “`Employment.tex”` are where you add your education and employment history.  The file “`personal_data.txt`” is where make\_cv stores your id numbers.
 
@@ -26,7 +28,7 @@ Now (still in the make\_cv/CV folder) use Google Scholar/ORCID/Scopus to get the
 
 `make_cv -g -1 -o -1 -s -1`
 
-This will use all three to find bibliographic entries.  When your .bib file is still empty, the \-1 means all years.  Once you have publications, a zero or negative number counts back from your most recent publication, i.e. if your latest entry is from 2025, \-1 searches 2024 and later and 0 searches 2025 and later.  If you only want to find recent entries you could specify a positive integer for the number of years to search i.e. 2 will only find entries from the last two years.  Using \-1 on an empty .bib file will get everything and might take a while if you have a lot of publications.  There are other import options that are faster ([see below](#bookmark=id.z5xk4spi2w62)), especially if you already have a database of your publications but this is the easiest.  It will first start asking you what entries you want to import and then how to classify them.  Classification determines under what category the entry appears in the c.v.  When it is finished it will create the file `CV/cv.pdf` that you should open to see the results.
+This will use all three to find bibliographic entries (add `-a -1` to also search OpenAlex).  The \-n means start the search \|n\| years prior to the last entry found from that service.  If you have no entries from that service it will search all years.  A positive number will search n years prior to the current year. Using \-1 when you have no previous searches will get everything and might take a while if you have a lot of publications.  There are other import options that are faster ([see below](#bookmark=id.z5xk4spi2w62)), especially if you already have a database of your publications but this is the easiest.  It will first start asking you what entries you want to import and then how to classify them.  Classification determines under what category the entry appears in the c.v.  When it is finished it will create the file `CV/cv.pdf` that you should open to see the results.
 
 ### The Data
 
@@ -76,11 +78,11 @@ Scholarship
         
    2. `thesis data.xlsx` contains a list of theses your students have produced.  If the student has not finished the degree yet they should be listed in the `current student data.xlsx` file not in this file.  If you co-advised a student, add that to the title in parentheses i.e. “Life, The Universe, and Everything (co-advised w/D. Adams)”  
         
-   3. `scholarship.bib` is a bibliography file in a BibTex “.bib” format that contains all of your scholarly output.   make\_cv uses the keyword field to help categorize the entries (categorized as: journals, refereed conference papers, conference presentations, books and book chapters, technical reports, patents, invited talks, arXiv papers).   To view and manage a .bib file, download the free program “Jabref” [https://www.jabref.org](https://www.jabref.org/) (Mac & Windows) or on the Mac you can also use “Bibdesk” [https://bibdesk.sourceforge.io](https://bibdesk.sourceforge.io/).  (For the Mac I prefer BibDesk, as it is more stable, but Jabref has a few features that BibDesk does not. See Appendix F for Jabref hints).   Even if you already have a bibliography file,  it is recommended that you create a Google Scholar profile because make\_cv uses Google Scholar to get citation counts.  
+   3. `scholarship.bib` is a bibliography file in a BibTex “.bib” format that contains all of your scholarly output.   make\_cv uses the keyword field to help categorize the entries (categorized as: journals, refereed conference papers, conference presentations, books and book chapters, technical reports, patents, invited talks, arXiv papers).   To view and manage a .bib file, download the free program “Jabref” [https\://www\.jabref.org](https://www.jabref.org/) (Mac & Windows) or on the Mac you can also use “Bibdesk” [https\://bibdesk.sourceforge.io](https://bibdesk.sourceforge.io/).  (For the Mac I prefer BibDesk, as it is more stable, but Jabref has a few features that BibDesk does not. See Appendix F for Jabref hints).   Even if you already have a bibliography file,  it is recommended that you create a Google Scholar profile because make\_cv uses Google Scholar to get citation counts.  
         
       If you have a lot of publications it may be easier to use Google Scholar to get started making your scholarship.bib file rather than using `-g -1`.  To do this:  
         
-      1. Go to [https://scholar.google.com](https://scholar.google.com)  
+      1. Go to [https\://scholar.google.com](https://scholar.google.com)  
       2. Click “My Profile” on top left of page  
       3. Click the button above the publications to select all of them.  
       4. Click on export \-\> bibtex  
@@ -108,7 +110,7 @@ Scholarship
 
         title \= {Why is Fluid Mechanics Interesting?}}
 
-      Patents use the “Misc” type as well.  The titles are found from Google Scholar with bibliographic data pulled from the USPTO’s open data portal repository.  To look up patent data from the USPTO you will need an application key for the Open Data Portal.  Follow the instructions here for that: [https://data.uspto.gov/home](https://data.uspto.gov/home). 
+      Patents use the “Misc” type as well.  The titles are found from Google Scholar with bibliographic data pulled from the USPTO’s open data portal repository.  To look up patent data from the USPTO you will need an application key for the Open Data Portal.  Follow the instructions here for that: [https\://data.uspto.gov/home](https://data.uspto.gov/home). 
 
 Service
 
@@ -117,8 +119,6 @@ Service
    1. `undergraduate research data.xlsx`.  See the notes sheet in this file for an explanation of the categories.  
         
    2. `service data.xlsx`.   Use this file to keep track of your service data.   The categories are “Description”, “Type”-(University,Department,Professional,Community), “Position”-(Member,Chair), “Term”, “Calendar Year”, “Hours/Semester”.  “Hours/Semester” is not used when making the c.v. only for activity reports.  If you have repeated service each term, you should copy and paste the lines from the previous term and make a new entry for each term that you are on an assignment.   make\_cv will gather all like entries into a single entry in the c.v. with a year sequence.  For example, “Science fair judge 2018-2021,2023”  
-
-      By default all service goes into one section with a subheading for each Type (`servicegroups = combined` in `make_cv.cfg`).  With `servicegroups = separate`, make\_cv instead writes each Type to its own file, `Service_<Type>.tex` (e.g. `Service_University.tex`; spaces and punctuation are dropped from the Type in the file name), so `cv.tex` can place each Type in its own section.  The CAPTE template uses this.  
         
    3. `reviews data.xlsx`. I recommend that you let Web of Science keep your paper reviewing activity records for you.  To use the service do the following  
         
@@ -170,12 +170,14 @@ The `make_cv` tool provides a range of command-line options to customize and aut
 | Option | Description |
 | :---- | :---- |
 | `-G {GOOGLEID}` | Override/Specify `GoogleID` (stored in “personal\_data.txt”) |
-| `-g {NUMBER OF YEARS}` | Search for and add new entries from Google Scholar to the `.bib` file for the past specified number of years. A zero or negative number N searches from (year of the latest publication in the `.bib` file + N) onward, e.g. `-g -1` with a latest publication in 2025 searches 2024 and later. If the `.bib` file has no publications, a zero or negative number searches all available entries. Defaults to `1` if `-g` is used without specifying a number. |
+| `-g {NUMBER OF YEARS}` | Search for and add new entries from Google Scholar to the `.bib` file. For n \< 0 it search \|n\| years before the most recent previous entry found from Google.  For n\>0  it searches the n previous years from now. Defaults to `1` if `-g` is used without specifying a number. |
 | `-O {ORCID}` | Override/Specify `ORCID` (stored in “personal\_data.txt”) |
-| `-o {NUMBER OF YEARS}` | Search for and add new entries from ORCID to the `.bib` file for the past specified number of years. A zero or negative number N searches from (year of the latest publication in the `.bib` file + N) onward, e.g. `-o -1` with a latest publication in 2025 searches 2024 and later. If the `.bib` file has no publications, a zero or negative number searches all available entries. Defaults to `1` if `-o` is used without specifying a number. |
+| `-o {NUMBER OF YEARS}` | Search for and add new entries from ORCID to the `.bib` file.  For n \< 0 it searches \|n\| years before the most recent previous entry found from ORCID (marked with an `orcid_put_code` field).  For n\>0  it searches the n previous years from now. Defaults to `1` if `-o` is used without specifying a number. |
 | `-S {Scopus ID}` | Override/Specify `Scopus ID` (stored in “personal\_data.txt”) |
-| `-s {NUMBER OF YEARS}` | Search for and add new entries from Scopus to the `.bib` file for the past specified number of years. A zero or negative number N searches from (year of the latest publication in the `.bib` file + N) onward, e.g. `-s -1` with a latest publication in 2025 searches 2024 and later. If the `.bib` file has no publications, a zero or negative number searches all available entries. Defaults to `1` if `-s` is used without specifying a number. |
-| `-c {false,Google,Scopus}` | Update citation counts stored in the `.bib` file using either Google or Scopus.  This overwrites existing citation counts if a matching paper is found and leaves the pre-existing data otherwise. |
+| `-s {NUMBER OF YEARS}` | Search for and add new entries from Scopus to the `.bib` file. For n \< 0 it search \|n\| years before the most recent previous entry found from Scopus.  For n\>0  it searches the n previous years from now. Defaults to `1` if `-g` is used without specifying a number. |
+| `-A {OpenAlex ID}` | Override/Specify the OpenAlex author ID (stored as `openalexid` in “personal\_data.txt”).  If it is blank the ORCID is used to find the author in OpenAlex. |
+| `-a {NUMBER OF YEARS}` | Search for and add new entries from OpenAlex to the `.bib` file. For n \< 0 it searches \|n\| years before the most recent previous entry found from OpenAlex.  For n\>0  it searches the n previous years from now. Defaults to `1` if `-a` is used without specifying a number.  Entries found from OpenAlex get an `openalex` field with the OpenAlex work ID. |
+| `-c {false,Google,Scopus,OpenAlex}` | Update citation counts stored in the `.bib` file using Google, Scopus, or OpenAlex (OpenAlex finds you by ORCID or the `openalexid` in “personal\_data.txt”).  This overwrites existing citation counts if a matching paper is found and leaves the pre-existing data otherwise. |
 | `-m {true,false}` | Update student author markers in the `.bib` file. |
 | `-I {true,false}` | Use `bibtexautocomplete` to search for and add missing DOIs to the `.bib` file. |
 | `-e {SECTION}` | Exclude a section from the CV. Sections include: `Grants`, `PersonalAwards`, `Conference`, `GradAdvisees`, `Proposals`, `UndergradResearch`, `Reviews`, `Refereed`, `Invited`, `Service`, `Teaching`, `Book`, `Patent`, `StudentAwards`, `Journal`. |
@@ -253,7 +255,7 @@ It will create linked web pages with your data.  Open the file `web.html` with a
 
 ##### Mac Installation
 
-To install LaTeX: [https://www.tug.org/mactex/](https://www.tug.org/mactex/)
+To install LaTeX: [https\://www\.tug.org/mactex/](https://www.tug.org/mactex/)
 
 Install python using homebrew, by entering the following two commands in a terminal.app window:  
 `/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"`  
@@ -271,9 +273,9 @@ To make this python installation works every time you open a new terminal window
 
 Install python from Windows App Store
 
-Install LaTeX from [https://miktex.org/download](https://miktex.org/download).  When installing LaTeX change the default paper size to letter and also click “automatically install missing packages” (something like that anyway).  If you choose to only install for yourself you will have to open the MikTeX Console program and click “Settings” in the left side bar, then the “Directories” tab,  copy the “Link target directory” and add it to the path. (See below for modifying the Windows path).  Probably easier to install for all users but that has not been tested.
+Install LaTeX from [https\://miktex.org/download](https://miktex.org/download).  When installing LaTeX change the default paper size to letter and also click “automatically install missing packages” (something like that anyway).  If you choose to only install for yourself you will have to open the MikTeX Console program and click “Settings” in the left side bar, then the “Directories” tab,  copy the “Link target directory” and add it to the path. (See below for modifying the Windows path).  Probably easier to install for all users but that has not been tested.
 
-Install git from [https://git-scm.com/install/windows](https://git-scm.com/install/windows). You can accept all of the installation defaults.
+Install git from [https\://git-scm.com/install/windows](https://git-scm.com/install/windows). You can accept all of the installation defaults.
 
 Add the python scripts path to your environment variables as well.  The path should have printed out when you installed make\_cv (at the end of the long spew of text. If you can’t find it, pip uninstall make\_cv and then pip install make\_cv and it should print again).  It should be something like: `C:\Users\<username>\AppData\Local\Programs\Python\Python38\Scripts`
 

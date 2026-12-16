@@ -70,7 +70,7 @@ def bib_get_entries_google(bibfile, author_id, years, outputfile, scraper_id=Non
 		success = pg.ScraperAPI(scraper_id)
 		if success:
 			print('ScraperAPI in use')
-			scholarly.use_proxy(pg)
+			scholarly.use_proxy(pg,pg)
 	
 	# Get Google Scholar Data for Author
 	try:
@@ -95,13 +95,7 @@ def bib_get_entries_google(bibfile, author_id, years, outputfile, scraper_id=Non
 					'i10index5y': author.get('i10index5y'), 
 					'citedby5y': author.get('citedby5y')}
 	
-	# Set starting year for search
-	if years > 0:
-		today = date.today()
-		year = today.year
-		begin_year = year - years
-	else:
-		begin_year = 0
+
 		
 	# Load bibfile
 	tbparser = BibTexParser(common_strings=True)
@@ -120,6 +114,15 @@ def bib_get_entries_google(bibfile, author_id, years, outputfile, scraper_id=Non
 	
 	# Create list of google publication ids if they exist
 	google_pub_ids = [entry["google_pub_id"] if "google_pub_id" in entry.keys() else None for entry in entries]
+
+	GoogleYear = max((getyear(entry) for entry in entries if "google_pub_id" in entry), default=1900)		# Set starting year for search
+	if years > 0:
+		today = date.today()
+		year = today.year
+		begin_year = year - years
+	else:
+		begin_year = GoogleYear +years
+
 	
 	# Loop through Google Scholar entries
 	for pub in author['publications']:
