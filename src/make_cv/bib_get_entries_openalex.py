@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 # Find new publications for an author in OpenAlex (https://openalex.org) and add them to a .bib file.
 # The author is looked up by ORCID (preferred) or by OpenAlex author id (e.g. A5023888391).
-# Each new entry is shown for the user to confirm (in quiet mode it is added with status = {new}).
+# OpenAlex assigns works to authors automatically and often credits a namesake's paper to the
+# wrong person, so every new entry shows the name OpenAlex matched and warns when the name or the
+# institution on the paper doesn't fit; the user confirms each entry (in quiet mode doubtful
+# matches are skipped and the rest are added with status = {new}).
 import os
 import re
+import unicodedata
 import argparse
 from datetime import date
 
@@ -101,6 +105,54 @@ def get_works(author_oa_id, begin_year, api_key):
 			break
 		params["cursor"] = cursor
 	return works
+
+# -------------------------------
+# Name checking (namesake detection)
+# -------------------------------
+
+def name_tokens(name):
+	name = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode().lower()
+	return [t for t in re.split(r"[^a-z]+", name) if t]
+
+def surname(name):
+	"""Last name from "First M. Last" or "Last, First"."""
+	if name and "," in name:
+		tokens = name_tokens(name.split(",")[0])
+	else:
+		tokens = name_tokens(name)
+	return tokens[-1] if tokens else ""
+
+def known_surnames(author):
+	names = [author.get("display_name")] + (author.get("display_name_alternatives") or [])
+	return {surname(n) for n in names if n}
+
+def known_institutions(author):
+	"""OpenAlex ids of every institution the author has been affiliated with."""
+	ids = {short_id((a.get("institution") or {}).get("id")) for a in author.get("affiliations") or []}
+	ids |= {short_id(i.get("id")) for i in author.get("last_known_institutions") or []}
+	ids.discard(None)
+	return ids
+
+def author_match(work, author_oa_id, surnames, institutions):
+	"""Return (name on the paper that OpenAlex matched, list of reasons to doubt the match).
+	A namesake's paper usually shows up as a different last name on the paper or an institution
+	the author has never been at.  An authorship that carries the author's ORCID counts as
+	confirmed and gets no warnings."""
+	for a in work.get("authorships") or []:
+		author = a.get("author") or {}
+		if short_id(author.get("id")) != author_oa_id:
+			continue
+		raw = a.get("raw_author_name") or author.get("display_name") or ""
+		if author.get("orcid"):
+			return raw, []
+		doubts = []
+		if not set(name_tokens(raw)) & surnames:
+			doubts.append("the name on the paper does not have the author's last name")
+		paper_insts = {short_id(i.get("id")): i.get("display_name") for i in a.get("institutions") or [] if i.get("id")}
+		if paper_insts and institutions and not set(paper_insts) & institutions:
+			doubts.append("the paper lists " +", ".join(str(n) for n in paper_insts.values()) +", where the author has no known affiliation")
+		return raw, doubts
+	return "", ["OpenAlex did not list the author on this paper"]
 
 # -------------------------------
 # BibTeX writer
@@ -274,6 +326,8 @@ def bib_get_entries_openalex(bibfile, author_id, years, outputfile):
 		print(f"Could not find author {author_id} in OpenAlex")
 		return
 	author_oa_id = short_id(author.get("id"))
+	surnames = known_surnames(author)
+	institutions = known_institutions(author)
 
 	works = get_works(author_oa_id, begin_year, api_key)
 	changed = False
@@ -309,6 +363,8 @@ def bib_get_entries_openalex(bibfile, author_id, years, outputfile):
 				changed = True
 			continue
 
+		raw_name, doubts = author_match(work, author_oa_id, surnames, institutions)
+
 		# New entry
 		# Prefer the publisher's BibTeX for the DOI; fall back to building one from the OpenAlex record
 		new_entry = bibtex_entry(work, title_id)
@@ -329,12 +385,18 @@ def bib_get_entries_openalex(bibfile, author_id, years, outputfile):
 		bibtex_str = bibtex_str2latex(bibtex_str)
 		bibtex_str = add_field(bibtex_str, OPENALEX_FIELD, work_oa_id)
 		print(bibtex_str)
+		print(f"OpenAlex matched the author to the name \"{raw_name}\" on this paper (https://openalex.org/{work_oa_id})")
+		for doubt in doubts:
+			print("WARNING: " +doubt +"; this may be a namesake's paper.")
 
 		if not global_prefs.quiet:
-			print('Is this entry correct and ready to be added?\nOnce an entry is added any future changes must be done manually.')
+			print('Is this entry yours, correct, and ready to be added?\nOnce an entry is added any future changes must be done manually.')
 			YN = input('Y/N? ')
 			if YN.upper() != 'Y':
 				continue
+		elif doubts:
+			print("Skipped in quiet mode; run without -q to review it")
+			continue
 
 		nbefore = len(bib_database.entries)
 		bib_database = bibtexparser.loads(bibtex_str, tbparser)

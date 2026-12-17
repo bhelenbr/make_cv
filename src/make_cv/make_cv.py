@@ -169,13 +169,14 @@ def make_cv_tables(config,table_dir):
 			os.remove(table_dir+os.sep +'Reviews.tex')
 	
 	# Graduate Advisees & Theses
-	[include,years,max_rows] = getSectionVals(config,'GradAdvisees')	
+	[include,years,max_rows] = getSectionVals(config,'GradAdvisees')
+	[include_theses,years_theses,max_rows_theses] = getSectionVals(config,'Theses')
 	if include:
 		print('Updating graduate advisees table')
 		fadvisees = open(table_dir +os.sep +'GradAdvisees.tex', 'w') # file to write
 		filename1 = os.path.join(faculty_source,config['CurrentGradAdviseesFile'])
 		filename2 = os.path.join(faculty_source,config['GradThesesFile'])
-		if config.getboolean('SplitAdviseesAndTheses'):
+		if config.getboolean('SplitAdviseesAndTheses') or not include_theses:
 			nrows = thesis2latex_far(fadvisees,years,filename1,"empty",max_rows=max_rows)
 		else:
 			nrows = thesis2latex_far(fadvisees,years,filename1,filename2,max_rows=max_rows)
@@ -184,8 +185,7 @@ def make_cv_tables(config,table_dir):
 			os.remove(table_dir+os.sep +'GradAdvisees.tex')
 
 	# Theses
-	[include,years,max_rows] = getSectionVals(config,'Theses')	
-	if include and config.getboolean('SplitAdviseesAndTheses'):
+	if include_theses and config.getboolean('SplitAdviseesAndTheses'):
 		print('Updating graduate thesis table')
 		fthesis = open(table_dir +os.sep +'Theses.tex', 'w') # file to write
 		filename = os.path.join(faculty_source,config['GradThesesFile'])
