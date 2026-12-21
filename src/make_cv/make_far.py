@@ -4,6 +4,7 @@
 # script folder must be in path
 
 import os
+import re
 import sys
 import subprocess
 import glob
@@ -142,6 +143,29 @@ def make_far_tables(config,table_dir):
 		if not(nrows):
 			os.remove(table_dir+os.sep +'Teaching.tex')
 
+def pandoc_bib(config,table_dir):
+	"""Write a copy of the .bib with the student markers spelled out for pandoc.
+
+	\\gs and \\us are defined in LaTeXStyles/BibModifications.sty, which pandoc
+	never reads, so citeproc drops them. The copy replaces them with + and *
+	(or removes them if IncludeStudentMarkers is false). Passing it with
+	--bibliography overrides the \\addbibresource in the .tex file."""
+	bibfile = os.path.join(config['data_dir'],config['ScholarshipFile'])
+	if not Path(bibfile).is_file():
+		return None
+	if config.getboolean('IncludeStudentMarkers',fallback=True):
+		gs, us = '\\textsuperscript{+}', '\\textsuperscript{*}'
+	else:
+		gs, us = '', ''
+	with open(bibfile,encoding='utf-8') as f:
+		text = f.read()
+	text = re.sub(r'\\gs(?![A-Za-z])(\{\})?',lambda m: gs,text)
+	text = re.sub(r'\\us(?![A-Za-z])(\{\})?',lambda m: us,text)
+	outfile = os.path.join(table_dir,'scholarship_pandoc.bib')
+	with open(outfile,'w',encoding='utf-8') as f:
+		f.write(text)
+	return outfile
+
 def main(argv = None):
 	warnings.filterwarnings('ignore', category=UserWarning, module='openpyxl')
 	parser = argparse.ArgumentParser(description='This script creates a far using python and LaTeX plus provided data')
@@ -159,7 +183,11 @@ def main(argv = None):
 
 	if global_prefs.usePandoc:
 		docxfile = config['LaTexFile'][0:-4] +".docx"
-		subprocess.run(['pandoc','--citeproc','--csl=no-bib-full.csl','--toc',config['LaTexFile'],'-o',docxfile],check=True)
+		command = ['pandoc','--citeproc','--csl=no-bib-full.csl','--toc']
+		bibfile = pandoc_bib(config,folder)
+		if bibfile is not None:
+			command += ['--bibliography=' +bibfile]
+		subprocess.run(command +[config['LaTexFile'],'-o',docxfile],check=True)
 	else:
 		if "verbose" in config.keys() and config.getboolean("verbose"):
 			typeset(config,stem,['xelatex',config['LaTexFile']])
