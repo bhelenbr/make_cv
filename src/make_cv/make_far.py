@@ -72,7 +72,17 @@ def make_far_tables(config,table_dir):
 		fservice.close()
 		if not(nrows):
 			os.remove(table_dir+os.sep +'Service.tex')
-			
+	
+	# Professional Development
+	if config.getboolean('ProfDevelopment'):
+		print('Updating professional development table')
+		fprof_development = open(table_dir +os.sep +'ProfDevelopment.tex', 'w') # file to write
+		filename = os.path.join(faculty_source,config['ProfDevelopmentFile'])
+		nrows = service2latex_far(fprof_development,years,filename)	
+		fprof_development.close()
+		if not(nrows):
+			os.remove(table_dir+os.sep +'ProfDevelopment.tex')
+
 	# Undergraduate Advising Counts
 	filename = faculty_source +os.sep +"Service" +os.sep + "advisee counts.xlsx"
 	if Path(filename).is_file():
