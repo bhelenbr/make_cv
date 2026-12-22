@@ -38,7 +38,36 @@ def str2latex(text):
 			for old, new in replacements:
 				pattern = re.compile(r'(?<!\\)'+re.escape(old))
 				text = pattern.sub(lambda m, r=new: r, text)
+
+		text = escape_unmatched_braces(text)
 		return text
+
+def escape_unmatched_braces(text):
+	"""Escape any { or } that has no partner, so LaTeX does not choke on it.
+	Braces already escaped (preceded by an odd number of backslashes) are left alone."""
+	open_stack = []   # positions of unmatched '{'
+	unmatched = []    # positions of unmatched '}'
+	for i, c in enumerate(text):
+		if c not in '{}':
+			continue
+		# count preceding backslashes; an odd count means the brace is escaped
+		nbs = 0
+		j = i - 1
+		while j >= 0 and text[j] == '\\':
+			nbs += 1
+			j -= 1
+		if nbs % 2 == 1:
+			continue
+		if c == '{':
+			open_stack.append(i)
+		elif open_stack:
+			open_stack.pop()
+		else:
+			unmatched.append(i)
+	bad = set(unmatched + open_stack)
+	if not bad:
+		return text
+	return ''.join('\\' + c if i in bad else c for i, c in enumerate(text))
 		
 # This function should convert any name formatting in a document or file to that of the standardized format, which is:
 # First initial. Middle initial. Last Name - Example > B.T. Helenbrook
