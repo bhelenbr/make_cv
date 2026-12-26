@@ -14,116 +14,20 @@ import string
 
 import argparse
 
+from make_cv.bib_get_entries_google import _bib_add_citations_google
+
 # pip3 install scholarly
 # pip3 uninstall urllib3
 # pip3 install 'urllib3<=2'
 
 from .bib_get_entries_orcid import make_bibtex_id_list
 from .bib_get_entries_orcid import make_title_id
+from .bib_get_entries_google import get_google_scholar_data
+
 
 def bib_add_citations_google(bibfile,author_id,outputfile,scraper_id=None):
-
-	# Set up a ProxyGenerator object to use free proxies
-	# This needs to be done only once per session
-	# Helps avoid google scholar locking out 
-	if scraper_id:
-		pg = ProxyGenerator()
-		success = pg.ScraperAPI(scraper_id)
-		if success:
-			print('ScraperAPI in use')
-			scholarly.use_proxy(pg)
-		
-	# Get Google Scholar Data for Author	
-	author = scholarly.search_author_id(author_id)
-	author = scholarly.fill(author,sections=['indices','publications'])
-
-	# Load bibfile
-	# homogenize_fields: Sanitize BibTeX field names, for example change `url` to `link` etc.
-	tbparser = BibTexParser(common_strings=True)
-	tbparser.homogenize_fields = False  # no dice
-	tbparser.alt_dict['url'] = 'url'    # this finally prevents change 'url' to 'link'
-	with open(bibfile,encoding='utf-8') as bibtex_file:
-		bib_database = bibtexparser.load(bibtex_file, tbparser)
-	entries = bib_database.entries
-
-	# Create list of existing index, title ids, and dois
-	titles = make_bibtex_id_list(entries)
-	
-	# Create list of google publication ids if they exist
-	google_pub_ids = [entry["google_pub_id"] if "google_pub_id" in entry.keys() else None for entry in entries]
-
-	# Loop through google scholar entries
-	for pub in author['publications']:
-
-		if 'pub_year' in pub['bib']:
-			year = pub['bib']['pub_year']
-		else:
-			continue
-
-		ncites = pub['num_citations']
-		if int(ncites) < 1:
-			continue
-
-		# First try to match by publication id
-		au_pub_id = pub['author_pub_id']
-		pub_id = au_pub_id[au_pub_id.find(':')+1:]
-		indices = [i for i, x in enumerate(google_pub_ids) if x == pub_id]
-		if len(indices) == 1:
-			# found match
-			entries[indices[0]]['citations'] = str(ncites)
-			continue
-		
-		# Try to match by title
-		title_id = make_title_id(pub['bib']['title'],year)
-		citestring = pub['bib']['citation']
-
-		indices = [i for i, x, _ in titles if x == title_id]
-		if len(indices) == 1:
-			# found match
-			entries[indices[0]]['citations'] = str(ncites)
-			entries[indices[0]]['google_pub_id'] = str(pub_id)
-			continue
-			
-		if len(indices) > 1:
-			# try to match something else?
-			# could try secondary matches with these
-			# journal = re.search('^[A-z. ]+',citestring).group(0)
-			# startpage = re.search('[0-9]+-',citestring).group(0)
-			# startpage = startpage[:len(startpage)-1]
-			# year = pub['bib']['pub_year']
-			vol = re.search('[0-9]+',citestring)
-			if vol:
-				vol = vol.group(0)
-				vol_list = []
-				for i in indices:
-					if "volume" in entries[i].keys():
-						vol_list.append(entries[i]['volume'])
-					elif "pages" in entries[i].keys():
-						pages = re.search('[0-9]+',entries[i]['pages'])
-						if pages:
-							vol_list.append(pages.group())
-						else:
-							vol_list.append('not' +str(i))
-					else:
-						vol_list.append('not' +str(i))
-							
-				vol_indices = [i for i, x in enumerate(vol_list) if x == vol]
-				
-				if len(vol_indices) == 1:
-					entries[indices[vol_indices[0]]]['citations'] = str(ncites)	
-					entries[indices[vol_indices[0]]]['google_pub_id'] = str(pub_id)				
-				else:
-					print('couldnt find unique match based on volume for ' +pub['bib']['title'] +citestring + ' ' +pub_id)
-			else:
-				print('no volumes for ' +pub['bib']['title'] +' ' +citestring + ' ' +pub_id)
-		else:
-			print('no title match for ' +pub['bib']['title'] +' ' +citestring + ' ' +pub_id)
-	
-	writer = BibTexWriter()
-	writer.order_entries_by = None
-	with open(outputfile, 'w',encoding='utf-8') as thebibfile:
-		bibtex_str = bibtexparser.dumps(bib_database,writer)
-		thebibfile.write(bibtex_str)
+	author = get_google_scholar_data(author_id,scraper_id)
+	_bib_add_citations_google(bibfile,author,outputfile)
 
 if __name__ == "__main__":
 	parser = argparse.ArgumentParser(description='This script adds citations counts to a bib file')

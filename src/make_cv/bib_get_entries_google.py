@@ -29,8 +29,7 @@ from .bib_get_entries_orcid import getyear
 from .bib_get_entries_orcid import bibtex_str2latex
 from .bib_get_entries_uspto_odp import lookup_application
 from .bib_get_entries_uspto_odp import lookup_patent
-from .bib_get_entries_uspto_odp import lookup_publication	
-
+from .bib_get_entries_uspto_odp import lookup_publication
 from bs4 import BeautifulSoup
 import requests
 
@@ -60,25 +59,124 @@ def process_entry(paperbibentry,pub_id,year):
 	if global_prefs.quiet:
 		paperbibentry['status'] = 'new'  # added without review in quiet mode; far_web_app acknowledges it
 
-def bib_get_entries_google(bibfile, author_id, years, outputfile, scraper_id=None):
-	
+def get_google_scholar_data(author_id,scraper_id=None):
 	# Set up a ProxyGenerator object to use free proxies
 	# This needs to be done only once per session
-	# Helps avoid Google Scholar locking out 
+	# Helps avoid google scholar locking out 
 	if scraper_id:
 		pg = ProxyGenerator()
 		success = pg.ScraperAPI(scraper_id)
 		if success:
 			print('ScraperAPI in use')
 			scholarly.use_proxy(pg,pg)
-	
+		
 	# Get Google Scholar Data for Author
 	try:
 		author = scholarly.search_author_id(author_id)
+		author = scholarly.fill(author, sections=['indices', 'publications'])
 	except Exception:
 		print('Error retrieving author from Google Scholar: ' + str(author_id))
-		return
+		return None
+			
+	return author
+
+def _bib_add_citations_google(bibfile,author,outputfile):
+
+	# Load bibfile
+	# homogenize_fields: Sanitize BibTeX field names, for example change `url` to `link` etc.
+	tbparser = BibTexParser(common_strings=True)
+	tbparser.homogenize_fields = False  # no dice
+	tbparser.alt_dict['url'] = 'url'    # this finally prevents change 'url' to 'link'
+	with open(bibfile,encoding='utf-8') as bibtex_file:
+		bib_database = bibtexparser.load(bibtex_file, tbparser)
+	entries = bib_database.entries
+
+	# Create list of existing index, title ids, and dois
+	titles = make_bibtex_id_list(entries)
 	
+	# Create list of google publication ids if they exist
+	google_pub_ids = [entry["google_pub_id"] if "google_pub_id" in entry.keys() else None for entry in entries]
+
+	# Loop through google scholar entries
+	for pub in author['publications']:
+
+		if 'pub_year' in pub['bib']:
+			year = pub['bib']['pub_year']
+		else:
+			continue
+
+		ncites = pub['num_citations']
+		if int(ncites) < 1:
+			continue
+
+		# First try to match by publication id
+		au_pub_id = pub['author_pub_id']
+		pub_id = au_pub_id[au_pub_id.find(':')+1:]
+		indices = [i for i, x in enumerate(google_pub_ids) if x == pub_id]
+		if len(indices) == 1:
+			# found match
+			entries[indices[0]]['citations'] = str(ncites)
+			continue
+		
+		# Try to match by title
+		title_id = make_title_id(pub['bib']['title'],year)
+		citestring = pub['bib']['citation']
+
+		indices = [i for i, x, _ in titles if x == title_id]
+		if len(indices) == 1:
+			# found match
+			entries[indices[0]]['citations'] = str(ncites)
+			entries[indices[0]]['google_pub_id'] = str(pub_id)
+			continue
+			
+		if len(indices) > 1:
+			# try to match something else?
+			# could try secondary matches with these
+			# journal = re.search('^[A-z. ]+',citestring).group(0)
+			# startpage = re.search('[0-9]+-',citestring).group(0)
+			# startpage = startpage[:len(startpage)-1]
+			# year = pub['bib']['pub_year']
+			vol = re.search('[0-9]+',citestring)
+			if vol:
+				vol = vol.group(0)
+				vol_list = []
+				for i in indices:
+					if "volume" in entries[i].keys():
+						vol_list.append(entries[i]['volume'])
+					elif "pages" in entries[i].keys():
+						pages = re.search('[0-9]+',entries[i]['pages'])
+						if pages:
+							vol_list.append(pages.group())
+						else:
+							vol_list.append('not' +str(i))
+					else:
+						vol_list.append('not' +str(i))
+							
+				vol_indices = [i for i, x in enumerate(vol_list) if x == vol]
+				
+				if len(vol_indices) == 1:
+					entries[indices[vol_indices[0]]]['citations'] = str(ncites)	
+					entries[indices[vol_indices[0]]]['google_pub_id'] = str(pub_id)				
+				else:
+					print('couldnt find unique match based on volume for ' +pub['bib']['title'] +citestring + ' ' +pub_id)
+			else:
+				print('no volumes for ' +pub['bib']['title'] +' ' +citestring + ' ' +pub_id)
+		else:
+			print('no title match for ' +pub['bib']['title'] +' ' +citestring + ' ' +pub_id)
+	
+	writer = BibTexWriter()
+	writer.order_entries_by = None
+	with open(outputfile, 'w',encoding='utf-8') as thebibfile:
+		bibtex_str = bibtexparser.dumps(bib_database,writer)
+		thebibfile.write(bibtex_str)
+
+def bib_get_entries_google(bibfile, author_id, years, outputfile, scraper_id=None):
+	
+	author = get_google_scholar_data(author_id,scraper_id)
+	if author is None:
+		print('Could not retrieve author data from Google Scholar for id: ' + author_id)
+		return
+
 	author_name = author.get('name')
 	if author_name is None:
 		last_name = ""
@@ -86,16 +184,12 @@ def bib_get_entries_google(bibfile, author_id, years, outputfile, scraper_id=Non
 	else:
 		last_name = last_first(author_name).split(',')[0]
 
-	author = scholarly.fill(author, sections=['indices', 'publications'])
-	
 	author_stats =	{'i10index': author.get('i10index'), 
 					'hindex': author.get('hindex'), 
 					'citedby': author.get('citedby'), 
 					'hindex5y': author.get('hindex5y'), 
 					'i10index5y': author.get('i10index5y'), 
 					'citedby5y': author.get('citedby5y')}
-	
-
 		
 	# Load bibfile
 	tbparser = BibTexParser(common_strings=True)
@@ -289,6 +383,9 @@ def bib_get_entries_google(bibfile, author_id, years, outputfile, scraper_id=Non
 			os.remove(file)
 		except OSError as err:
 			print("")
+
+	# Might as well update citations for all entries in the bib file, since we have the Google Scholar data
+	_bib_add_citations_google(outputfile, author, outputfile)
 
 
 if __name__ == "__main__":
