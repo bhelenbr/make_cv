@@ -176,6 +176,70 @@ def pandoc_bib(config,table_dir):
 		f.write(text)
 	return outfile
 
+def _brace_group(text,i):
+	"""Return (contents, index after the closing brace) of the {...} group
+	starting at text[i] (skipping blanks), or None if there isn't one."""
+	while i < len(text) and text[i] in ' \t\n':
+		i += 1
+	if i >= len(text) or text[i] != '{':
+		return None
+	depth = 0
+	j = i
+	while j < len(text):
+		c = text[j]
+		if c == '\\':
+			j += 2
+			continue
+		if c == '{':
+			depth += 1
+		elif c == '}':
+			depth -= 1
+			if depth == 0:
+				return text[i+1:j], j+1
+		j += 1
+	return None
+
+def resolve_file_checks(text):
+	"""Expand \\IfFileExists{file}{yes}{no} before the text goes to pandoc.
+
+	pandoc's LaTeX reader drops \\IfFileExists and both of its branches, so
+	the FAR_docx template could not leave out a heading whose table file was
+	not written (make_far deletes a table file when it has no entries).
+	Here each test is decided by whether the file exists, relative to the
+	current folder, with or without .tex added, as LaTeX does."""
+	out = []
+	pos = 0
+	pattern = re.compile(r'(?<!\\)\\IfFileExists(?![A-Za-z])')
+	while True:
+		m = pattern.search(text,pos)
+		if m is None:
+			out.append(text[pos:])
+			break
+		# leave the command alone if it is on a commented-out line
+		linestart = text.rfind('\n',0,m.start()) +1
+		if re.search(r'(?<!\\)%',text[linestart:m.start()]):
+			out.append(text[pos:m.end()])
+			pos = m.end()
+			continue
+		args = []
+		i = m.end()
+		for k in range(3):
+			group = _brace_group(text,i)
+			if group is None:
+				break
+			args.append(group[0])
+			i = group[1]
+		if len(args) < 3:
+			out.append(text[pos:m.end()])
+			pos = m.end()
+			continue
+		fname = args[0].strip()
+		exists = os.path.isfile(fname) or os.path.isfile(fname +'.tex')
+		out.append(text[pos:m.start()])
+		out.append(resolve_file_checks(args[1] if exists else args[2]))
+		pos = i
+	return ''.join(out)
+
 def main(argv = None):
 	warnings.filterwarnings('ignore', category=UserWarning, module='openpyxl')
 	parser = argparse.ArgumentParser(description='This script creates a far using python and LaTeX plus provided data')
@@ -197,7 +261,9 @@ def main(argv = None):
 		bibfile = pandoc_bib(config,folder)
 		if bibfile is not None:
 			command += ['--bibliography=' +bibfile]
-		subprocess.run(command +[config['LaTexFile'],'-o',docxfile],check=True)
+		with open(config['LaTexFile'],encoding='utf-8') as f:
+			text = resolve_file_checks(f.read())
+		subprocess.run(command +['-f','latex','-o',docxfile],input=text,encoding='utf-8',check=True)
 	else:
 		if "verbose" in config.keys() and config.getboolean("verbose"):
 			typeset(config,stem,['xelatex',config['LaTexFile']])
