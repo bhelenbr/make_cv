@@ -32,7 +32,7 @@ def student_awards2latex_far(f,years,inputfile):
 		begin_year = year - years
 		df = df[df['Year'].apply(lambda x: int(x)) >= begin_year]
 
-	df.fillna('',inplace=True)
+	df.fillna(value={'Title': '', 'Student': ''}, inplace=True)
 	nrows = df.shape[0]
 
 	if (nrows > 0):	

@@ -54,7 +54,7 @@ def student_awards2latex(f,years,inputfile,max_rows=-1,ExcludeColumn=None):
 		if source_data.shape[0] == 0:
 			return(0)
 	
-	df = source_data.fillna('')
+	df = source_data.fillna(value={'Title': '', 'Student': ''}, inplace=True)
 	df.sort_values(by=['Year','Title','Student'], inplace=True, ascending = [False,True,True])
 	df.reset_index(drop=True,inplace=True)
 	nrows = df.shape[0]
