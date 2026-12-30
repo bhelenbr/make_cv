@@ -52,7 +52,6 @@ def read_external_work(inputfile,years=-1,ExcludeColumn=None):
 	for col in columns:
 		if col not in df.columns:
 			df[col] = None
-	df = df[[_text(t) != "" for t in df['Title']]].copy()
 
 	periods = []
 	starts = []
