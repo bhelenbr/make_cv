@@ -44,6 +44,7 @@ from .UR2latex import UR2latex
 from .bib2latex_far import bib2latex_far
 from .thesis2latex_far import thesis2latex_far
 from .thesis_committee2latex_far import thesis_committee2latex_far
+from .externalwork2latex import externalwork2latex
 from .personal_awards2latex import personal_awards2latex
 from .student_awards2latex import student_awards2latex
 from .service2latex import service2latex, service2latex_separate
@@ -157,6 +158,18 @@ def make_cv_tables(config,table_dir):
 		if not(nrows):
 			os.remove(table_dir+os.sep +'ProfDevelopment.tex')
 
+	# Consulting and Clinical Work (External Work folder); only when the file exists
+	for name, macro in [('Consulting','consultingentry'),('ClinicalWork','clinicalworkentry')]:
+		[include,years,max_rows] = getSectionVals(config,name)
+		if include and name +'File' in config.keys():
+			filename = os.path.join(faculty_source,config[name +'File'])
+			if os.path.isfile(filename):
+				print('Updating ' +name +' table')
+				with open(table_dir +os.sep +name +'.tex', 'w') as fext:
+					nrows = externalwork2latex(fext,years,filename,macro=macro,max_rows=max_rows,ExcludeColumn=config['ExcludeColumn'])
+				if not(nrows):
+					os.remove(table_dir +os.sep +name +'.tex')
+
 	# Reviewing Activity
 	[include,years,max_rows] = getSectionVals(config,'Reviews')	
 	if include:
@@ -261,7 +274,7 @@ def add_default_args(parser):
 	parser.add_argument('-b','--begin', help='create default directory structure & files named <>',)
 	parser.add_argument('-d','--data_dir', help='the name of root directory containing the data folders')
 	parser.add_argument('-f','--configfile', default='make_cv.cfg', help='the configuration file, default is make_cv.cfg')
-	parser.add_argument('-F','--file', help='override data file location in config file.  Format is NAME=<file name> where NAME can be: Scholarship, PersonalAwards, StudentAwards, Service, Reviews, CurrentGradAdvisees, GradTheses, ThesisCommittees, UndergradResearch, Teaching, Proposals, Grants', action='append')
+	parser.add_argument('-F','--file', help='override data file location in config file.  Format is NAME=<file name> where NAME can be: Scholarship, PersonalAwards, StudentAwards, Service, Reviews, CurrentGradAdvisees, GradTheses, ThesisCommittees, UndergradResearch, Teaching, Proposals, Grants, Consulting, ClinicalWork', action='append')
 	parser.add_argument('-G','--GoogleID', help='GoogleID (used for finding new publications()')
 	parser.add_argument('-g','--GetNewGoogleEntries', help='search for and add new entries to the .bib file. N>0: search last N years; N<0: search from |N| years prior to last Google publication in .bib onward', nargs='?', const='1')
 	parser.add_argument('-I','--SearchForDOIs', help='search for and add missing DOIs to the .bib file',  choices=['true','false'])
@@ -628,7 +641,8 @@ def typeset(config,filename,command):
 		exclusions.write('\\makeatother\n')
 
 		for section in sections:
-			if not config.getboolean(section): exclusions.write('\\setboolean{' +section +'}{false}\n')
+			# \ifcsname: a LaTeXStyles folder older than the section has no boolean for it
+			if not config.getboolean(section): exclusions.write('\\ifcsname if' +section +'\\endcsname\\setboolean{' +section +'}{false}\\fi\n')
 		if not config.getboolean('IncludeCitationCounts'): exclusions.write('\\DeclareFieldFormat{citations}{}\n')
 		if not config.getboolean('IncludeStudentMarkers'):
 			exclusions.write('\\renewcommand{\\us}{}\n')

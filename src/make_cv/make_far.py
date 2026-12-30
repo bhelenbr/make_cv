@@ -31,6 +31,7 @@ from .service2latex_far import service2latex_far
 from .teaching2latex_far import teaching2latex_far
 from .teaching2latex_short import teaching2latex_short
 from .advising2latex_far import advising2latex_far	
+from .externalwork2latex import externalwork2latex_far
 
 from . import global_prefs
 
@@ -82,6 +83,17 @@ def make_far_tables(config,table_dir):
 		fprof_development.close()
 		if not(nrows):
 			os.remove(table_dir+os.sep +'ProfDevelopment.tex')
+
+	# Consulting and Clinical Work: FAR tables instead of the CV entries
+	for name in ['Consulting','ClinicalWork']:
+		if config.getboolean(name,fallback=True) and name +'File' in config.keys():
+			filename = os.path.join(faculty_source,config[name +'File'])
+			if os.path.isfile(filename):
+				print('Updating ' +name +' table')
+				with open(table_dir +os.sep +name +'.tex', 'w') as fext:
+					nrows = externalwork2latex_far(fext,years,filename)
+				if not(nrows):
+					os.remove(table_dir +os.sep +name +'.tex')
 
 	# Undergraduate Advising Counts
 	filename = faculty_source +os.sep +"Service" +os.sep + "advisee counts.xlsx"
